@@ -1,8 +1,8 @@
-import glob
 import os
 import argparse
 import librosa
 import torch
+from pathlib import Path
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 from jiwer import wer, cer 
 
@@ -20,20 +20,23 @@ def compute_metrics(references, total_predictions, audio_fnames=None):
 
 def evaluate_dir(audio_dir, model_name):
     # collect all fnames (assuming that .mp3 and .wav are the only allowed file types)
-    audio_paths = glob.glob(f'{audio_dir}*.wav') + glob.glob(f'{audio_dir}*.mp3')
+    audio_paths = Path(audio_dir).rglob('*.[wm][ap][v3]') # wav or mp3
 
     speech_arrays = []
     references = []
+    audio_files = []
     for audio_fname in audio_paths:
-        speech_array, sampling_rate = librosa.load(audio_fname, sr=16_000)
-        speech_arrays.append(speech_array)
-
         reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
         if os.path.isfile(reference_fname):
+            speech_array, sampling_rate = librosa.load(audio_fname, sr=16_000)
+            speech_arrays.append(speech_array)
+            audio_files.append(audio_fname)
+
             with open(reference_fname, 'r') as file:
                references.append(file.read().replace('\n', ''))
         else:
-            references.append('')
+            print(f"Missing reference file ({reference_fname}). Will exclude audio file ({audio_fname.name}) from the evaluation.") 
+            # Alternatively, we can evaluate against an empty string: references.append('')
 
     processor = Wav2Vec2Processor.from_pretrained(model_name)
     model = Wav2Vec2ForCTC.from_pretrained(model_name)
@@ -53,7 +56,7 @@ def evaluate_dir(audio_dir, model_name):
         predictions = processor.batch_decode(predicted_ids)
         total_predictions += predictions
 
-    compute_metrics(references, total_predictions, audio_paths)
+    compute_metrics(references, total_predictions, audio_files)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Script to evaluate audio files using a transformer model')
