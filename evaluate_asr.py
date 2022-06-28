@@ -37,8 +37,8 @@ class TextToSpeechEvaluation:
         else:"""
 
         # load one of the hugging face models
-        self.model = (Wav2Vec2ForCTC.from_pretrained(model_name).to("cuda") 
-        if use_cuda else Wav2Vec2ForCTC.from_pretrained(model_name))
+        self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+        self.model = Wav2Vec2ForCTC.from_pretrained(model_name).to(self.device) 
         self.processor = Wav2Vec2Processor.from_pretrained(model_name)
 
     def transcribe(self, speech_array):
