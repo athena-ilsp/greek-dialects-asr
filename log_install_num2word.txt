@@ -1,0 +1,211 @@
+(filotis) kosmas@asimov:~/filotis/num2words$ python setup.py install
+running install
+/home/kosmas/anaconda3/envs/filotis/lib/python3.8/site-packages/setuptools/command/install.py:34: SetuptoolsDeprecationWarning: setup.py install is deprecated. Use build and pip and other standards-based tools.
+  warnings.warn(
+/home/kosmas/anaconda3/envs/filotis/lib/python3.8/site-packages/setuptools/command/easy_install.py:144: EasyInstallDeprecationWarning: easy_install command is deprecated. Use build and pip and other standards-based tools.
+  warnings.warn(
+running bdist_egg
+running egg_info
+creating num2words.egg-info
+writing num2words.egg-info/PKG-INFO
+writing dependency_links to num2words.egg-info/dependency_links.txt
+writing requirements to num2words.egg-info/requires.txt
+writing top-level names to num2words.egg-info/top_level.txt
+writing manifest file 'num2words.egg-info/SOURCES.txt'
+reading manifest file 'num2words.egg-info/SOURCES.txt'
+reading manifest template 'MANIFEST.in'
+adding license file 'COPYING'
+writing manifest file 'num2words.egg-info/SOURCES.txt'
+installing library code to build/bdist.linux-x86_64/egg
+running install_lib
+running build_py
+creating build
+creating build/lib
+creating build/lib/num2words
+copying num2words/lang_FI.py -> build/lib/num2words
+copying num2words/lang_KN.py -> build/lib/num2words
+copying num2words/lang_PK.py -> build/lib/num2words
+copying num2words/lang_TR.py -> build/lib/num2words
+copying num2words/lang_PL.py -> build/lib/num2words
+copying num2words/lang_PT.py -> build/lib/num2words
+copying num2words/lang_ES_CO.py -> build/lib/num2words
+copying num2words/lang_LV.py -> build/lib/num2words
+copying num2words/lang_LT.py -> build/lib/num2words
+copying num2words/lang_SV.py -> build/lib/num2words
+copying num2words/lang_PT_BR.py -> build/lib/num2words
+copying num2words/lang_FR_BE.py -> build/lib/num2words
+copying num2words/lang_EU.py -> build/lib/num2words
+copying num2words/lang_SR.py -> build/lib/num2words
+copying num2words/lang_EN.py -> build/lib/num2words
+copying num2words/lang_DK.py -> build/lib/num2words
+copying num2words/lang_ES_NI.py -> build/lib/num2words
+copying num2words/lang_CZ.py -> build/lib/num2words
+copying num2words/lang_UK.py -> build/lib/num2words
+copying num2words/lang_AR.py -> build/lib/num2words
+copying num2words/lang_RO.py -> build/lib/num2words
+copying num2words/lang_FR.py -> build/lib/num2words
+copying num2words/lang_IT.py -> build/lib/num2words
+copying num2words/lang_NL.py -> build/lib/num2words
+copying num2words/base.py -> build/lib/num2words
+copying num2words/lang_FR_CH.py -> build/lib/num2words
+copying num2words/lang_VI.py -> build/lib/num2words
+copying num2words/lang_TE.py -> build/lib/num2words
+copying num2words/lang_NO.py -> build/lib/num2words
+copying num2words/lang_HU.py -> build/lib/num2words
+copying num2words/lang_RU.py -> build/lib/num2words
+copying num2words/lang_TH.py -> build/lib/num2words
+copying num2words/utils.py -> build/lib/num2words
+copying num2words/lang_SL.py -> build/lib/num2words
+copying num2words/compat.py -> build/lib/num2words
+copying num2words/__init__.py -> build/lib/num2words
+copying num2words/lang_FR_DZ.py -> build/lib/num2words
+copying num2words/lang_DE.py -> build/lib/num2words
+copying num2words/lang_KZ.py -> build/lib/num2words
+copying num2words/lang_HE.py -> build/lib/num2words
+copying num2words/lang_EN_IN.py -> build/lib/num2words
+copying num2words/lang_ES.py -> build/lib/num2words
+copying num2words/lang_JA.py -> build/lib/num2words
+copying num2words/currency.py -> build/lib/num2words
+copying num2words/lang_KO.py -> build/lib/num2words
+copying num2words/lang_ID.py -> build/lib/num2words
+copying num2words/lang_ES_VE.py -> build/lib/num2words
+creating build/bdist.linux-x86_64
+creating build/bdist.linux-x86_64/egg
+creating build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_FI.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_KN.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_PK.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_TR.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_PL.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_PT.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_ES_CO.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_LV.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_LT.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_SV.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_PT_BR.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_FR_BE.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_EU.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_SR.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_EN.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_DK.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_ES_NI.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_CZ.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_UK.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_AR.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_RO.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_FR.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_IT.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_NL.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/base.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_FR_CH.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_VI.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_TE.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_NO.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_HU.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_RU.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_TH.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/utils.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_SL.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/compat.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/__init__.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_FR_DZ.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_DE.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_KZ.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_HE.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_EN_IN.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_ES.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_JA.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/currency.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_KO.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_ID.py -> build/bdist.linux-x86_64/egg/num2words
+copying build/lib/num2words/lang_ES_VE.py -> build/bdist.linux-x86_64/egg/num2words
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_FI.py to lang_FI.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_KN.py to lang_KN.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_PK.py to lang_PK.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_TR.py to lang_TR.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_PL.py to lang_PL.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_PT.py to lang_PT.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_ES_CO.py to lang_ES_CO.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_LV.py to lang_LV.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_LT.py to lang_LT.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_SV.py to lang_SV.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_PT_BR.py to lang_PT_BR.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_FR_BE.py to lang_FR_BE.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_EU.py to lang_EU.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_SR.py to lang_SR.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_EN.py to lang_EN.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_DK.py to lang_DK.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_ES_NI.py to lang_ES_NI.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_CZ.py to lang_CZ.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_UK.py to lang_UK.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_AR.py to lang_AR.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_RO.py to lang_RO.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_FR.py to lang_FR.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_IT.py to lang_IT.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_NL.py to lang_NL.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/base.py to base.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_FR_CH.py to lang_FR_CH.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_VI.py to lang_VI.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_TE.py to lang_TE.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_NO.py to lang_NO.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_HU.py to lang_HU.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_RU.py to lang_RU.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_TH.py to lang_TH.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/utils.py to utils.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_SL.py to lang_SL.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/compat.py to compat.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/__init__.py to __init__.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_FR_DZ.py to lang_FR_DZ.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_DE.py to lang_DE.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_KZ.py to lang_KZ.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_HE.py to lang_HE.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_EN_IN.py to lang_EN_IN.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_ES.py to lang_ES.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_JA.py to lang_JA.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/currency.py to currency.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_KO.py to lang_KO.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_ID.py to lang_ID.cpython-38.pyc
+byte-compiling build/bdist.linux-x86_64/egg/num2words/lang_ES_VE.py to lang_ES_VE.cpython-38.pyc
+creating build/bdist.linux-x86_64/egg/EGG-INFO
+installing scripts to build/bdist.linux-x86_64/egg/EGG-INFO/scripts
+running install_scripts
+running build_scripts
+creating build/scripts-3.8
+copying and adjusting bin/num2words -> build/scripts-3.8
+changing mode of build/scripts-3.8/num2words from 664 to 775
+creating build/bdist.linux-x86_64/egg/EGG-INFO/scripts
+copying build/scripts-3.8/num2words -> build/bdist.linux-x86_64/egg/EGG-INFO/scripts
+changing mode of build/bdist.linux-x86_64/egg/EGG-INFO/scripts/num2words to 775
+copying num2words.egg-info/PKG-INFO -> build/bdist.linux-x86_64/egg/EGG-INFO
+copying num2words.egg-info/SOURCES.txt -> build/bdist.linux-x86_64/egg/EGG-INFO
+copying num2words.egg-info/dependency_links.txt -> build/bdist.linux-x86_64/egg/EGG-INFO
+copying num2words.egg-info/requires.txt -> build/bdist.linux-x86_64/egg/EGG-INFO
+copying num2words.egg-info/top_level.txt -> build/bdist.linux-x86_64/egg/EGG-INFO
+zip_safe flag not set; analyzing archive contents...
+creating dist
+creating 'dist/num2words-0.5.10-py3.8.egg' and adding 'build/bdist.linux-x86_64/egg' to it
+removing 'build/bdist.linux-x86_64/egg' (and everything under it)
+Processing num2words-0.5.10-py3.8.egg
+Copying num2words-0.5.10-py3.8.egg to /home/kosmas/anaconda3/envs/filotis/lib/python3.8/site-packages
+Adding num2words 0.5.10 to easy-install.pth file
+Installing num2words script to /home/kosmas/anaconda3/envs/filotis/bin
+
+Installed /home/kosmas/anaconda3/envs/filotis/lib/python3.8/site-packages/num2words-0.5.10-py3.8.egg
+Processing dependencies for num2words==0.5.10
+Searching for docopt>=0.6.2
+Reading https://pypi.org/simple/docopt/
+/home/kosmas/anaconda3/envs/filotis/lib/python3.8/site-packages/pkg_resources/__init__.py:122: PkgResourcesDeprecationWarning:  is an invalid version and will not be supported in a future release
+  warnings.warn(
+Downloading https://files.pythonhosted.org/packages/a2/55/8f8cab2afd404cf578136ef2cc5dfb50baa1761b68c9da1fb1e4eed343c9/docopt-0.6.2.tar.gz#sha256=49b3a825280bd66b3aa83585ef59c4a8c82f2c8a522dbe754a8bc8d08c85c491
+Best match: docopt 0.6.2
+Processing docopt-0.6.2.tar.gz
+Writing /tmp/easy_install-newr6som/docopt-0.6.2/setup.cfg
+Running docopt-0.6.2/setup.py -q bdist_egg --dist-dir /tmp/easy_install-newr6som/docopt-0.6.2/egg-dist-tmp-h0qregef
+/home/kosmas/anaconda3/envs/filotis/lib/python3.8/site-packages/setuptools/command/install.py:34: SetuptoolsDeprecationWarning: setup.py install is deprecated. Use build and pip and other standards-based tools.
+  warnings.warn(
+zip_safe flag not set; analyzing archive contents...
+Moving docopt-0.6.2-py3.8.egg to /home/kosmas/anaconda3/envs/filotis/lib/python3.8/site-packages
+Adding docopt 0.6.2 to easy-install.pth file
+
+Installed /home/kosmas/anaconda3/envs/filotis/lib/python3.8/site-packages/docopt-0.6.2-py3.8.egg
+Finished processing dependencies for num2words==0.5.10
