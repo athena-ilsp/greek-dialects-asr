@@ -1,0 +1,189 @@
+ΤΡΟΠΟΣ ΑΝΑΓΝΩΣΗΣ ΑΡΙΘΜΗΤΙΚΩΝ
+
+0 sýfyr
+1 bir
+2 ikí
+3 üč
+4 dørt
+5 beš
+6 altý
+7 jedí
+8  sekís
+9  dokús
+10 on
+11 onbír
+12 onikí
+13 onǘč
+14 ondǿrt
+15 onbéš
+16 onaltý
+17 onjedí
+18 onsekís
+19 ondokús
+20 irmí
+21 irmibír
+22 irmiikí
+23 irmiǘč
+24 irmidǿrt
+25 irmibéš
+26 irmialtý
+27 irmijedí
+28 irmisekís
+29 irmidokús
+30 otús 
+31 otuzbír
+32 otuzikí
+33 otuzǘč
+34 otuzdǿrt
+35 otuzbéš
+36 otuzaltý
+37 otuzjedí
+38 otuzsekís
+39 otuzdokús
+40 kyrk 
+41 kyrkbír
+42 kyrkikí
+43 kyrkǘč
+44 kyrkdǿrt
+45 kyrkbéš
+46 kyrkaltý
+47 kyrkjedí
+48 kyrksekís
+49 kyrkdokús
+50 ellí 
+51 ellibír
+52 elliikí
+53 elliǘč
+54 elldǿrt
+55 ellibéš
+56 ellialtý
+57 ellijedí
+58 ellisekís
+59 ellidokús 
+60 altmýš 
+61 altmyšbír
+62 altmyšikí
+63 altmyšǘč
+64 altmyšdǿrt
+65 altmyšbéš
+66 altmyšaltý
+67 altmyšjedí
+68 altmyšsekís
+69 altmyšdokús
+70 jetmíš 
+71 jetmišbír
+72 jetmišikí
+73 jetmišǘč
+74 jetmišdǿrt
+75 jetmišbéš
+76 jetmišaltý
+77 jetmišjedí
+78 jetmišsekís
+79 jetmišdokús
+80 seksén 
+81 seksenbír
+82 seksenikí
+83 seksenǘč
+84 seksendǿrt
+85 seksenbéš
+86 seksenaltý
+87 seksenjedí
+88 seksensekís
+89 seksendokús
+90 doksán 
+91 doksanbír
+92 doksanikí
+93 doksanǘč
+94 doksandǿrt
+95 doksanbéš
+96 doksanaltý
+97 doksanjedí
+98 doksansekís
+99 doksandokús
+100 jus
+
+200 ikí jus
+300 üč jus
+400 dørt jus
+500 beš jus
+600 altý jus
+700 jedí jus
+800 sekís jus
+900 dokús jus
+1.000 bin 
+1.000.000 miljón
+1.000.000 miljár
+
+
+Παραδείγματα ανάγνωσης μεγάλων αριθμών
+201 ikí jus bir
+312 üč jus onikí
+367 üč jus altmyšjedí
+612  altý jus onikí
+851 sekís jus ellibír
+1367 bin üč jus altmyšjedí
+2612 ikí bin altý jus onikí
+6851 altý bin sekís jus ellibír
+1762 bin jedí jus altmyšikí
+45678  kyrkbéş bin altý jus yetmišsekís
+77211 jetmišjedí bin ikí jus onbír
+155544 jus ellibéš bin beš jus kyrkdǿrt     
+355644 üč jus ellibéš bin altý jus kyrkdǿrt    
+1000345567 bir miljár üč jus kyrkbéš bin beš jus altmyšjedí 
+
+ΧΡΟΝΟΛΟΓΙΕΣ 
+1204 bin ikí jus dørt
+1923 bin dokús jus irmiǘč
+1453 bin dørt jus elliǘč
+1821 bin sekís jus irmibír
+1980 bin dokús jus seksén
+1993 bin dokús jus dokšanǘč
+2000 ikí bin
+2006 ikí bin altý
+2010 ikí bin on
+2019 ikí bin on dokús
+2022 ikí bin irmiikí
+
+ΗΜΕΡΟΜΗΝΙΕΣ
+1-1-2022 bir Ianuários ikí bin irmiikí
+1-2-2022 bir Fevruários ikí bin irmiikí
+1-3-2022 bir Márta ikí bin irmiikí
+1-4-2022 bir Aprílios ikí bin irmiikí
+1-5-2022 bir Májs ikí bin irmiikí
+1-6-2022 bir Iúnios ikí bin irmiikí
+1-7-2022 bir Iúlios ikí bin irmiikí
+1-8-2022 bir Ávgustos ikí bin irmiikí
+1-9-2022 bir Septémvrios ikí bin irmiikí
+1-10-2022 bir Októvrios ikí bin irmiikí
+1-11-2022 bir Kásym ikí bin irmiikí
+1-12-2022 bir Dekémvrios ikí bin irmiikí
+
+12-05-2010 on ikí Májs ikí bin on
+
+ΤΑΚΤΙΚΑ ΑΡΙΘΜΗΤΙΚΑ
+πρώτος birinǵí
+δεύτερος ikinǵí
+τρίτος üčünǵí
+τέταρτος dørdünǵí
+πέμπτος bešünǵí
+έκτος altynǵí
+έβδομος jedinǵí
+όγδοος sekizinǵí
+ένατος dokúsunǵú
+δέκατος onunǵú
+ενδέκατος on birinǵí
+δωδέκατος on ikinǵí
+
+ΔΕΚΑΔΙΚΟΙ ΚΑΙ ΚΛΑΣΜΑΤΙΚΟΙ ΑΡΙΘΜΟΙ
+1,5> bir bučúk
+5,5> beš bučúkto
+3 1/4 > üč i annók čejréka
+5 3/4 > beš i üč čejrék
+
+ΩΡΑ
+5:15 béšno čejrék
+5:30 beš bučúk
+
+
+
+

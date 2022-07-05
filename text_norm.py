@@ -20,6 +20,21 @@ MONTHS = {
     12: 'Aralýk',
 }
 
+MONTHS = {
+    1: 'Ianuários',
+    2: 'Fevruários',
+    3: 'Márta',
+    4: 'Aprílios',
+    5: 'Májs',
+    6: 'Iúnios',
+    7: 'Iúlios',
+    8: 'Ávgustos',
+    9: 'Septémvrios',
+    10: 'Októvrios',
+    11: 'Kásym',
+    12: 'Dekémvrios',
+}
+
 # Function to translate dates to text
 def date2words(match,delimiter):
     # print(match)
@@ -50,33 +65,41 @@ def normalize_txt(txt_path):
     # txt_path = '/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt'
 
     with open(txt_path, 'r') as file:
-        txt_data = file.read().replace('\n', '')
+        # txt_data = file.read().replace('\n', '')
+        txt_data = file.read().replace('\n', ' ')
     
     print("\nOriginal:\n",txt_data)
+
+    new_txt = txt_data
 
     # Find and replace all dates in format DD-MM-YYYY
     delimiter = "-"
     r = re.compile(r'\d{2}-\d{2}-\d{4}')
-    all_dates = re.findall(r,txt_data)
+    all_dates = re.findall(r,new_txt)
     for d in all_dates:
-        new_txt = txt_data.replace(d, date2words(d,delimiter))
+        new_txt = new_txt.replace(d, date2words(d,delimiter))
 
     # Find and replace all dates in format DD/MM/YYYY
     delimiter = "/"
     r = re.compile(r'\d{2}/\d{2}/\d{4}')
-    all_dates = re.findall(r,txt_data)
+    all_dates = re.findall(r,new_txt)
+    
     for d in all_dates:
-        new_txt = txt_data.replace(d, date2words(d,delimiter))
+        new_txt = new_txt.replace(d, date2words(d,delimiter))
 
     # Find and replace all numbers
-    new_txt = re.sub("[-+]?[.]?[\d]+(?:,\d\d\d)*[\.]?\d*(?:[eE][-+]?\d+)?", replace_num, new_txt)
-
+    # new_txt = re.sub("[-+]?[.]?[\d]+(?:,\d\d\d)*[\.]?\d*(?:[eE][-+]?\d+)?", replace_num, new_txt)
+    new_txt = re.sub(r'\d+', replace_num, new_txt)
     # Ignore special characters
     chars_to_ignore_regex = '[\,\?\.\!\-\;\:\"\“\%\‘\”\�\•]'
     new_txt = re.sub(chars_to_ignore_regex,'', new_txt)
 
     # Covert to lowercase and remove any remaining leading and trailing white spaces.
     new_txt = new_txt.lower().lstrip().rstrip()
+
+    # Remove multiple spaces, 
+    # e.g. 'The     quick brown    fox' -> 'The quick brown fox'
+    new_txt = re.sub(' +', ' ',new_txt)
 
     return new_txt
 
@@ -91,5 +114,6 @@ if __name__ == "__main__":
     print("\nResult:\n",result)
 
     # test
-    # t_path = '/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt'
-    # t_path = '/data/scratch/kosmas/filotis_studio_rec/R_11_xoVY9q.txt'
+    t_path = '/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt'
+    t_path = '/data/scratch/kosmas/filotis_studio_rec/R_11_xoVY9q.txt'
+    normalize_txt(t_path)
