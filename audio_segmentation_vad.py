@@ -4,7 +4,7 @@ from pyannote.audio.pipelines import VoiceActivityDetection
 
 pipeline = VoiceActivityDetection(segmentation="pyannote/segmentation")
 
-onset = 0.4
+onset = 0.3
 offset = 0.4
 
 HYPER_PARAMETERS = {
@@ -14,7 +14,7 @@ HYPER_PARAMETERS = {
     # remove speech regions shorter than that many seconds.
     "min_duration_on": 0.0,
     # fill non-speech regions shorter than that many seconds.
-    "min_duration_off": 0.0
+    "min_duration_off": 0.1
 }
 
 pipeline.instantiate(HYPER_PARAMETERS)
