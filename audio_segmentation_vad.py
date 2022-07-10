@@ -8,9 +8,6 @@ import argparse
 def vad(in_path, thres_on, thres_off, min_on, min_off, out_path):
     pipeline = VoiceActivityDetection(segmentation="pyannote/segmentation")
 
-    # onset = 0.5
-    # offset = 0.8
-
     HYPER_PARAMETERS = {
         # onset/offset activation thresholds
         #   "onset": 0.5, "offset": 0.5,
@@ -23,7 +20,6 @@ def vad(in_path, thres_on, thres_off, min_on, min_off, out_path):
 
     pipeline.instantiate(HYPER_PARAMETERS)
 
-    # vad = pipeline("audio.wav")
     # `vad` is a pyannote.core.Annotation instance containing speech regions
     vad = pipeline(in_path)
     
@@ -39,10 +35,6 @@ def vad(in_path, thres_on, thres_off, min_on, min_off, out_path):
         pass
 
     for i, segment in enumerate(vad.itersegments()):
-        # print(segment)
-        # print(segment.start) # start (float) – interval start time, in seconds.
-        # print(segment.end) # end (float) – interval end time, in seconds.
-
 
         t1 = segment.start * 1000 #Works in milliseconds
         t2 = segment.end * 1000
@@ -51,10 +43,9 @@ def vad(in_path, thres_on, thres_off, min_on, min_off, out_path):
 
         # out_file = out_folder + aud_name + chunk_name
 
-        chunk_name = out_folder + aud_name + "_{0}.wav".format(i) 
-        # out_file = out_folder + aud_name + chunk_name
+        chunk_name = out_folder + aud_name + "_{0}.wav".format(i)
         print ("exporting", chunk_name)
-        newAudio.export(chunk_name, format="wav") #Exports to
+        newAudio.export(chunk_name, format="wav")
 
 
 if __name__ == "__main__":
