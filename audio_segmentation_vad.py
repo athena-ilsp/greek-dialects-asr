@@ -26,7 +26,6 @@ def vad(in_path, thres_on, thres_off, min_on, min_off, out_path):
     aud_name = in_path.split('/')[-1].split('.')[0]
 
     # Create output folder if it does not exist.
-    # out_folder = "../filotis_segments/{0}_{1}_{2}/".format(aud_name,thres_on,thres_off)
     out_folder = out_path+"/{0}_{1}_{2}_{3}_{4}/".format(aud_name, thres_on, thres_off, min_on, min_off)
 
     try:
@@ -40,9 +39,6 @@ def vad(in_path, thres_on, thres_off, min_on, min_off, out_path):
         t2 = segment.end * 1000
         newAudio = AudioSegment.from_wav(in_path)
         newAudio = newAudio[t1:t2]
-
-        # out_file = out_folder + aud_name + chunk_name
-
         chunk_name = out_folder + aud_name + "_{0}.wav".format(i)
         print ("exporting", chunk_name)
         newAudio.export(chunk_name, format="wav")
