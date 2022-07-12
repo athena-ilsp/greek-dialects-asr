@@ -1,67 +1,101 @@
 import os
 import glob
-from pydub import AudioSegment
-from pyannote.audio.pipelines import VoiceActivityDetection
 import argparse
+import shutil
+from pathlib import Path
+from pydub import AudioSegment
+from pydub.silence import split_on_silence
+from pyannote.audio.pipelines import VoiceActivityDetection
 
 
-def vad(in_path, thres_on, thres_off, min_on, min_off, out_path):
-    pipeline = VoiceActivityDetection(segmentation="pyannote/segmentation")
+def segment_audio_file(pipeline, in_path, onset, offset, min_on, min_off, out_path, split_on_sil):
+    """
+    Segments an audio file into sentences based on voice activity.
+    @pipeline: the VoiceActivityDetection pipeline
+    @in_path: the full audio file path or a folder that contains wav files
+    @onset: onset activation threshold
+    @offset: offset activation threshold
+    @min_on: remove speech regions shorter than that many seconds
+    @min_off: fill non-speech regions shorter than that many seconds
+    @out_path: the output folder, where the segmented audio files will be saved
+    @split_on_sil: whether to further split on silence. It's False by default. TODO: Remove when it becomes redundant
+    """
+    # `vad` is a pyannote.core.Annotation instance containing speech regions
+    vad = pipeline(in_path)
+    # take the filename w/o the extension
+    aud_name = Path(in_path).stem
 
-    HYPER_PARAMETERS = {
-        # onset/offset activation thresholds
-        #   "onset": 0.5, "offset": 0.5,
-        "onset": thres_on, "offset": thres_off,
+    # Create output folder if it does not exist.
+    out_folder = os.path.join(out_path, f"{aud_name}_{onset}_{offset}_{min_on}_{min_off}")
+    os.makedirs(out_folder, exist_ok=True)
+
+    # copy the reference file to the folder
+    reference_file = in_path.replace('wav', 'txt')
+    if os.path.isfile(reference_file):
+        shutil.copyfile(reference_file, os.path.join(out_folder, f"{aud_name}.txt"))
+
+    for i, segment in enumerate(vad.itersegments()):
+        start_time = segment.start * 1000 # in milliseconds
+        end_time = segment.end * 1000
+        seg_audio = AudioSegment.from_wav(in_path)
+        seg_audio = seg_audio[start_time:end_time]
+        chunk_name = f"{out_folder}{aud_name}_{i}.wav"
+        print ("exporting", chunk_name)
+        seg_audio.export(chunk_name, format="wav")
+
+    if split_on_sil:
+        silence_segmentation(audio_fname=aud_name, out_path=out_path, segmented_audio=seg_audio)
+
+def silence_segmentation(audio_fname, out_path, segmented_audio, min_silence_len=200, silence_threshold=-40):
+    """ Helper function that segments based on silence """
+    #reading from audio wav file
+    # spliting audio files
+    audio_chunks = split_on_silence(segmented_audio, min_silence_len=min_silence_len, silence_thresh=silence_threshold)
+
+    # Create output folder if it does not exist.
+    out_folder = os.path.join(out_path, f"{audio_fname}_{min_silence_len}_{silence_threshold}")
+    os.makedirs(out_folder, exist_ok=True)
+
+    # iterate over the output list
+    for i, chunk in enumerate(audio_chunks):
+        print(i, " ",chunk)
+        chunk_name = f"{out_folder}{audio_fname}_{i}.wav"
+        chunk.export(chunk_name, format="wav")
+
+def initiate_pipeline(onset, offset, min_on, min_off):
+    """ Initiates the voice acitivy detection pipeline that will be used for all audio files """
+    pipe = VoiceActivityDetection(segmentation="pyannote/segmentation")
+    hyperparams = {
+        "onset": onset,
+        "offset": offset,
         # remove speech regions shorter than that many seconds.
         "min_duration_on": min_on,
         # fill non-speech regions shorter than that many seconds.
         "min_duration_off": min_off
     }
-
-    pipeline.instantiate(HYPER_PARAMETERS)
-
-    # `vad` is a pyannote.core.Annotation instance containing speech regions
-    vad = pipeline(in_path)
-    
-    aud_name = in_path.split('/')[-1].split('.')[0]
-
-    # Create output folder if it does not exist.
-    out_folder = out_path+"/{0}_{1}_{2}_{3}_{4}/".format(aud_name, thres_on, thres_off, min_on, min_off)
-
-    try:
-        os.makedirs(out_folder) # creating a folder named chunked
-    except:
-        pass
-
-    for i, segment in enumerate(vad.itersegments()):
-
-        t1 = segment.start * 1000 #Works in milliseconds
-        t2 = segment.end * 1000
-        newAudio = AudioSegment.from_wav(in_path)
-        newAudio = newAudio[t1:t2]
-        chunk_name = out_folder + aud_name + "_{0}.wav".format(i)
-        print ("exporting", chunk_name)
-        newAudio.export(chunk_name, format="wav")
-
+    pipe.instantiate(hyperparams)
+    return pipe
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Script to segment audio based on pyannote.')
-    parser.add_argument('--in_path', '-i', help='Audio input path', type=str, required=True)
-    parser.add_argument('--thres_on', '-ton', default = 0.8, help='Path to text transcription files', type=float)
-    parser.add_argument('--thres_off', '-tof', default = 0.9, help='Path to text transcription files', type=float)
-    parser.add_argument('--min_on', '-mon', default = 0.0, help='Remove speech regions shorter than that many seconds. (eg. 0.1 = 100 millisec)', type=float)
-    parser.add_argument('--min_off', '-moff', default = 0.1, help='Fill non-speech regions shorter than that many seconds (eg. 0.1 = 100 millisec)', type=float)
-    parser.add_argument('--out_path', '-o', default= "./output", help='Path to save output sagments', type=str)
-    
+    parser.add_argument('--in_path', '-i', help='Audio input path', type=str, required=True, \
+        default='/data/scratch/kosmas/filotis_studio_rec/R_04_NK9dIF.wav')
+        # 'R_05_9G75fk.wav' 'R_10_n5WzHj.wav' 'R_12_xoVY9q.wav' 'R_12_xoVY9q.wav'
+    parser.add_argument('--onset', '-on', default = 0.8, help='Onset activation threshold', type=float)
+    parser.add_argument('--offset', '-of', default = 0.9, help='Offset activation threshold', type=float)
+    parser.add_argument('--min_on', '-mon', default = 0.0, \
+        help='Remove speech regions shorter than that many seconds (eg. 0.1 = 100 millisec)', type=float)
+    parser.add_argument('--min_off', '-moff', default = 0.1, \
+        help='Fill non-speech regions shorter than that many seconds (eg. 0.1 = 100 millisec)', type=float)
+    parser.add_argument('--out_path', '-o', default= "./output", help='Path to save output segments', type=str)
+    parser.add_argument('--silence-split', '-sil', default=False, action='store_true',\
+         help='Whether to further split the audio based on silence')
     args = parser.parse_args()
-    in_path = args.in_path
-    thres_on = args.thres_on
-    thres_off = args.thres_off
-    min_on = args.min_on
-    min_off = args.min_off
-    out_path = args.out_path
 
-    wav_list = glob.glob(in_path+"*.wav")
-    
+    # if in_path is a wav file wav_list will contain only that, otherwise look for all wav files in that folder
+    wav_list = glob.glob(os.path.join(args.in_path, "*.wav")) if ".wav" not in args.in_path else [args.in_path]
+    print(wav_list)
+    pipe_line = initiate_pipeline(onset=args.onset, offset=args.offset, min_on=args.min_on, min_off=args.min_off)
     for path in wav_list:
-        vad(path, thres_on, thres_off, min_on, min_off, out_path)
+        segment_audio_file(pipeline=pipe_line, in_path=args.in_path, onset=args.onset, offset=args.offset, \
+            min_on=args.min_on, min_off=args.min_off, out_path=args.out_path, split_on_sil=args.silence_split)

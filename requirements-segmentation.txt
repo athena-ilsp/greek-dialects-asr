@@ -1,0 +1,2 @@
+pydub==0.25.1
+https://github.com/pyannote/pyannote-audio/archive/develop.zip
