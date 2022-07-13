@@ -2,8 +2,21 @@
 __pycache__/
 *.py[cod]
 
+# VScode
+.vscode
+
+# Assets
+_assets
+
+# virtual environment
+env/
+
 # C extensions
 *.so
+
+# csv results
+*.csv
+asr_report
 
 # Distribution / packaging
 bin/
@@ -25,7 +38,6 @@ pip-log.txt
 pip-delete-this-directory.txt
 
 # Unit test / coverage reports
-.tox/
 .coverage
 .cache
 nosetests.xml
@@ -35,16 +47,11 @@ coverage.xml
 *.mo
 
 # Mr Developer
-.mr.developer.cfg
 .project
 .pydevproject
 
-# Rope
-.ropeproject
-
-# Django stuff:
+# Log files
 *.log
-*.pot
 
 # Sphinx documentation
 docs/_build/
