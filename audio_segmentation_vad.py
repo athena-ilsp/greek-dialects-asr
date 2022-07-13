@@ -2,6 +2,10 @@ import os
 import glob
 import argparse
 import shutil
+import nltk
+nltk.download('punkt')
+from nltk.tokenize import sent_tokenize
+from itertools import chain
 from pathlib import Path
 from pydub import AudioSegment
 from pydub.silence import split_on_silence
@@ -29,17 +33,26 @@ def segment_audio_file(pipeline, in_path, onset, offset, min_on, min_off, out_pa
     out_folder = os.path.join(out_path, f"{aud_name}_{onset}_{offset}_{min_on}_{min_off}")
     os.makedirs(out_folder, exist_ok=True)
 
-    # copy the reference file to the folder
+    # copy the reference file to the segmented wav folder
     reference_file = in_path.replace('wav', 'txt')
     if os.path.isfile(reference_file):
-        shutil.copyfile(reference_file, os.path.join(out_folder, f"{aud_name}.txt"))
+        with open(reference_file, encoding='utf-8') as fhandler:
+            file_content = fhandler.read()
+            # split new lines and tokenize content
+            sentences = [line.split('\n') for line in sent_tokenize(file_content)]
+
+        # flatten list and remove empty lines
+        sentences = [s for s in chain.from_iterable(sentences) if s]
+        number_of_sentences = len(sentences)
+        print(f'Number of expected sentences: {number_of_sentences}')
+        shutil.copyfile(reference_file, os.path.join(out_folder, f"{aud_name}_{number_of_sentences}sentences.txt"))
 
     for i, segment in enumerate(vad.itersegments()):
         start_time = segment.start * 1000 # in milliseconds
         end_time = segment.end * 1000
         seg_audio = AudioSegment.from_wav(in_path)
         seg_audio = seg_audio[start_time:end_time]
-        chunk_name = f"{out_folder}{aud_name}_{i}.wav"
+        chunk_name = os.path.join(out_folder, f"{aud_name}_{i}.wav")
         print ("exporting", chunk_name)
         seg_audio.export(chunk_name, format="wav")
 
@@ -99,3 +112,4 @@ if __name__ == "__main__":
     for path in wav_list:
         segment_audio_file(pipeline=pipe_line, in_path=args.in_path, onset=args.onset, offset=args.offset, \
             min_on=args.min_on, min_off=args.min_off, out_path=args.out_path, split_on_sil=args.silence_split)
+
