@@ -56,7 +56,6 @@ class Num2Word_EN(lang_EU.Num2Word_EU):
                      "twelve": "twelfth"}
 
     def merge(self, lpair, rpair):
-        print('EDO')
         ltext, lnum = lpair
         rtext, rnum = rpair
         if lnum == 1 and rnum < 100:

@@ -656,7 +656,6 @@ class Num2Word_PK(Num2Word_Base):
                         wrd += self.ORDINAL_TRIPLETS[
                             self.total_triplets_to_read - 1
                         ]
-
                         return wrd
                     if self.order_of_last_zero_digit < len(
                             self.integers_to_read[0]) - 3:

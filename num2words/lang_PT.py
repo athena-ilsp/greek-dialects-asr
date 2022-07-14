@@ -115,9 +115,7 @@ class Num2Word_PT(Num2Word_EU):
         }
 
     def merge(self, curr, next):
-        print('FIXE')
         ctext, cnum, ntext, nnum = curr + next
-
         if cnum == 1:
             if nnum < 1000000:
                 return next

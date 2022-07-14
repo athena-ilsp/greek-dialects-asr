@@ -53,7 +53,6 @@ class Num2Word_FR(Num2Word_EU):
         }
 
     def merge(self, curr, next):
-        print('OUI')
         ctext, cnum, ntext, nnum = curr + next
 
         if cnum == 1:
