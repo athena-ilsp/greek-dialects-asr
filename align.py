@@ -2,7 +2,6 @@
 
 import itertools
 import argparse
-import re
 import IPython
 import librosa
 import matplotlib.pyplot as plt
@@ -11,6 +10,7 @@ import torchaudio
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 from dataclasses import dataclass
 from pathlib import Path
+from text_normalizer import normalize_string, normalize_txt
 
 
 parser = argparse.ArgumentParser("Align a reference file and a corresponding wav file")
@@ -18,7 +18,8 @@ parser.add_argument(
     "--model_name",
     type=str,
     default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
-    help="A hugging face pre-trained model. Alternative model: classla/wav2vec2-xls-r-parlaspeech-hr",
+    help="A hugging face pre-trained model.\
+         Alternative model: classla/wav2vec2-xls-r-parlaspeech-hr",
 )
 parser.add_argument("--seed", type=int, default=0, help="A seed for torch randomizer")
 parser.add_argument(
@@ -59,89 +60,6 @@ def split_word(sentence):
     """
     return list(sentence)
 
-
-CHARS_TO_REMOVE = "[\,\?\.\!\-\;\:\/\"\“\„\%\”\�\–'\`\«\»\(\)\—\’\…\³'̌]"
-
-CHARS = {
-    "ü": "ue",
-    "ö": "oe",
-    "ï": "i",
-    "ë": "e",
-    "ã": "a",
-    "à": "á",
-    "ø": "o",
-    "å": "ó",
-    "î": "i",
-    "ñ": "ň",
-    "ç": "s",
-    "ć": "č",
-    "þ": "t",
-    "ß": "ss",
-    "ę": "en",
-    "ą": "an",
-    "æ": "ae",
-}
-
-MONTHS = {
-    1: "Ocák",
-    2: "Šubát",
-    3: "Mart",
-    4: "Nisán",
-    5: "Májs",
-    6: "Hazyrán",
-    7: "Temmýz",
-    8: "Agustós",
-    9: "Ejlǘl",
-    10: "Ekím",
-    11: "Kásym",
-    12: "Aralýk",
-}
-
-
-def date_translator(sentence):
-    """
-    regular expression that matches the month (second digit) of a date the following 4 formats:
-    dd-mm-yyyy, dd-mm-yy, dd/mm/yyyy, dd/mm/yy.
-    @sentence: a sentence string, e.g.: "When was that? On 21/05/11, 21-09-1991, 12/05/2010 or 12-04-33?"
-    """
-    # if there is a match, it returns tuples of the seperator together with the month, e.g.: [('/', '05', '/'), ('-', '09', '-')]
-    match = re.findall(r"\d{2}(\-|\/)(\d{2})(\-|\/)\d{2}(?:\d{2})?", sentence)
-    if match:
-        for month in match:
-            # for each match, replace the month digit with its literal
-            sentence = sentence.replace(
-                f"{''.join(month)}", f"{month[0]}{MONTHS[int(month[1])]}{month[2]}"
-            )
-    return sentence
-
-
-def replace_chars(sentence):
-    """
-    replaces certain accented characters (from dict CHARS) in a string
-    @sentence: sentence string
-    """
-    result = ""
-    for character in sentence:
-        new = CHARS[character] if character in CHARS else character
-        result += new
-
-    return result
-
-
-def normalize_sentence(sentence):
-    """
-    Normalize a string by lowercasing all letters,
-    removing special chars, and replacing accented ones
-    @sentence: a sentence string
-    """
-    sentence = sentence.replace("\n", "").lower()  # or replace with . ?
-    sentence = date_translator(sentence=sentence)
-    sentence = re.sub(CHARS_TO_REMOVE, " ", sentence)
-    sentence = replace_chars(sentence)
-    sentence = " ".join([char for char in sentence.split(" ") if char != ""])
-    return sentence
-
-
 def collect_references_from_path(reference_path):
     """
     Helper function that loops through a directory and looks for
@@ -151,8 +69,7 @@ def collect_references_from_path(reference_path):
     ref_list = []
     reference_files = Path(reference_path).rglob("*.txt")
     for ref in reference_files:
-        with open(ref, "r", encoding="utf-8") as file:
-            ref_list.append(normalize_sentence(file.read()))
+        ref_list.append(normalize_txt(txt_path=ref))
     return ref_list
 
 
@@ -177,7 +94,7 @@ with torch.inference_mode():
     emission = predicted_ids[0].cpu().detach()
 
 transcript = "Na isój düņó íma türlǘ türlǘ hálove Na isój düņó íma türlǘ türlǘ hálove i sǽkotri si zno tógavokne hála. Ja at kak so som radíl, ne som vídaval húbava déne. Na beš jašindá so upári sas parlívo vódo pa cǽlo snágoso. Daktórjeto mi itagýne velího, néma hilǽče za da mo izgovǿt, velího mi še mrøm, alá faf Seleník mi nájdaho lǽka i kurtelísa so. Tamám so izgoví ad upárenoto razbalǽh so pak huzlý na sekis jašindá. Pak mo atkáraho na Seleník i itám sedǽšo mlógo godíny pa astanéne. Dvaš kerét mi pak daktórjeto velího še mrøm, alá so i dvášto kurtalísa. Na on sekís jašindá atída da so účem na Seleník, ištášo da stánom avkátin, alá na mažý da dóvaršom mečítete, óti ad múček ímom faf ačíse annók hastalýka i na móžom da vídem húbe. Na irmí bir so vórna at Seleník, alá be itám zagálil annó mómo, pak tja na ištášo níta da mo glǿda. Za to ja zafáti her akšám da píjem durgý da záspem apít. Azám atfóri annó kavenǿ, alá na rábatæšo játse. Čétri godíny sétna je zatvóri. Éšte béšo ne zatvárel dükǽnate, agýta so ažóni. Spazná annó mómo ad Aglinána, zagálihme so i ažónihme so. Agýta so ažónihme, namǽhme nagadéno kóšto. Annó godíno sedǽhme faf annó hadajó. Segána ímame dve déti, annó mómiče na tri godíny i annó kópelče na annó godíno. Síčkoso ta no je tamám, akú si ja imǽšo annó rábato. Alá némom rábato, ne óti na íštom da rábatem, alá óti paradí hastalýkase faf ačíse na móžom da právem kakvó še da je rábato. Žanána na móža da rábati, óti íma dve déti da kúti. I atkák némame rábato, némame ni parý. Le žóganek vídem mólem go da mi nájde annó rábato da móžom da je právem, alá mi vrítsi pamágot le sas ustána. Alá kaná da prajš, atkák cæl hükümét na móža da mo kladé na annó rábato, insános še mi nájdot rábato? Pak da víkom šǘker, mlózi insán mi pamágot, alá ja íštom ní kotrí da mi na pamága, alá da si nájdom rábato. Za móne mi so hič na adbáve, za dečjána i za žanóno bérom kahór. Néma po parátiko rábato ad fukaralýkase na isój düņó, da íšte déteno annó garidáki, annó čokoláto i ty da némaš parý da mu kúpiš, da némot prǽsno dečjána i ty da zímaš na ødǘnč parý za da gi na astájš pres prǽsno, da íšte žanána da íde sas drúgy komšújky na pazáre da kúpi drípy dečǿmne i ty da némaš parý da ji dadéš. Daktóron da písava lǽka dečǿmne i ty da némaš parý da gi kúpiš. Tamám vǽravom ta íma i po betér ad fukaralýkase, alá je ne hič koláj da kútiš dve déti i da némaš fránka faf ǧübǿto. Naj golǽmyjen mi düšmánin danó na prekárava, kaknása ja prekára da isǽ."
-transcript = normalize_sentence(transcript)
+transcript = normalize_string(transcript)
 
 alphabet_characters = [split_word(phrase) for phrase in references]
 assert list(references) != alphabet_characters
