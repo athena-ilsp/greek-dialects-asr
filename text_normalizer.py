@@ -1,23 +1,25 @@
-# -*- coding: utf-8 -*- #
+"""
+Text normalization for Pomak (see: normalize_string())
+"""
 
 import argparse
 import re
+
 from num2words import num2words
 
-
 MONTHS = {
-    1: 'Ianuários',
-    2: 'Fevruários',
-    3: 'Márta',
-    4: 'Aprílios',
-    5: 'Májs',
-    6: 'Iúnios',
-    7: 'Iúlios',
-    8: 'Ávgustos',
-    9: 'Septémvrios',
-    10: 'Októvrios',
-    11: 'Kásym',
-    12: 'Dekémvrios',
+    1: "Ianuários",
+    2: "Fevruários",
+    3: "Márta",
+    4: "Aprílios",
+    5: "Májs",
+    6: "Iúnios",
+    7: "Iúlios",
+    8: "Ávgustos",
+    9: "Septémvrios",
+    10: "Októvrios",
+    11: "Kásym",
+    12: "Dekémvrios",
 }
 
 CHARS = {
@@ -40,6 +42,7 @@ CHARS = {
     "æ": "ae",
 }
 
+
 def date2words(sentence, return_separator=False):
     """
     regular expression that matches a date in the following formats:
@@ -50,26 +53,29 @@ def date2words(sentence, return_separator=False):
     # if there is a match, it returns tuples of the seperator together with the date, e.g.:
     # [('21', '/', '05', '/', '11'), ('21', '-', '09', '-', '1991'),
     # ('12', '/', '05', '/', '2010'), ('12', '-', '4', '-', '33')]
-    match = re.findall(r"(\d{1}(?:\d{1})?)(\-|\/)(\d{1}(?:\d{1})?)(\-|\/)(\d{2}(?:\d{2})?)", sentence)
+    match = re.findall(
+        r"(\d{1}(?:\d{1})?)(\-|\/)(\d{1}(?:\d{1})?)(\-|\/)(\d{2}(?:\d{2})?)", sentence
+    )
     if match:
         for date in match:
             # for each match, replace the month digit with its literal
-            day = num2words(int(date[0]), lang='pk')
+            day = num2words(int(date[0]), lang="pk")
             month = MONTHS[int(date[2])]
-            year = num2words(int(date[4]), lang='pk')
+            year = num2words(int(date[4]), lang="pk")
             separator = date[1] if return_separator else " "
             sentence = sentence.replace(
-                f"{''.join(date)}", 
-                f"{day}{separator}{month}{separator}{year}"
+                f"{''.join(date)}", f"{day}{separator}{month}{separator}{year}"
             )
     return sentence
+
 
 def replace_num(match):
     """
     Receives a regex digit match and replaces that digit with its pomak literal
     """
     match = match.group()
-    return num2words(int(match), lang='pk')
+    return num2words(int(match), lang="pk")
+
 
 def replace_chars(sentence):
     """
@@ -83,15 +89,17 @@ def replace_chars(sentence):
 
     return res
 
+
 def normalize_txt(txt_path):
     """
     Load txt as one line string and normalize it
     @txt_path: path to text file, e.g., '/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt'
     """
 
-    with open(txt_path, 'r', encoding="utf-8") as file:
-        txt_data = file.read().replace('\n', ' ')
+    with open(txt_path, "r", encoding="utf-8") as file:
+        txt_data = file.read().replace("\n", " ")
     return normalize_string(txt_str=txt_data)
+
 
 def normalize_string(txt_str, replace_characters=True):
     """
@@ -109,11 +117,11 @@ def normalize_string(txt_str, replace_characters=True):
     new_txt = date2words(txt_str)
 
     # Find and replace all numbers
-    new_txt = re.sub(r'\d+', replace_num, new_txt)
-    
+    new_txt = re.sub(r"\d+", replace_num, new_txt)
+
     # Ignore special characters
     chars_to_ignore = "[\,\?\.\!\-\;\:\/\"\“\„\%\”\�\–'\`\«\»\(\)\—\’\…\³'̌\•]"
-    new_txt = re.sub(chars_to_ignore,' ', new_txt)
+    new_txt = re.sub(chars_to_ignore, " ", new_txt)
 
     if replace_characters:
         new_txt = replace_chars(new_txt)
@@ -123,20 +131,28 @@ def normalize_string(txt_str, replace_characters=True):
 
     # Remove multiple spaces,
     # e.g. 'The     quick brown    fox' -> 'The quick brown fox'
-    new_txt = re.sub(' +', ' ',new_txt)
+    new_txt = re.sub(" +", " ", new_txt)
 
     return new_txt
 
 
+def test_paths(t_path="/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt"):
+    """
+    Test a specific file (e.g., R_02_9G75fk or R_11_xoVY9q)
+    """
+    print(normalize_txt(t_path))
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description='Script to normalize pomak text')
-    parser.add_argument('--txt_path', '-p', help='Path to text transcription file', type=str, required=True)
+    parser = argparse.ArgumentParser(description="Script to normalize pomak text")
+    parser.add_argument(
+        "--txt_path",
+        "-p",
+        help="Path to text transcription file",
+        type=str,
+        required=True,
+    )
     args = parser.parse_args()
 
     result = normalize_txt(args.txt_path)
-    # print("\nResult:\n",result)
-
-    # test paths
-    t_path = '/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt'
-    t_path = '/data/scratch/kosmas/filotis_studio_rec/R_11_xoVY9q.txt'
-    # print(normalize_txt(t_path))
+    print("\nResult:\n", result)
