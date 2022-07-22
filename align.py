@@ -1,17 +1,20 @@
-# -*- coding: utf-8 -*- #
-
-import itertools
+"""
+Script to align wav and text files
+"""
 import argparse
+import itertools
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
 import IPython
 import librosa
 import matplotlib.pyplot as plt
 import torch
 import torchaudio
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
-from dataclasses import dataclass
-from pathlib import Path
-from text_normalizer import normalize_string, normalize_txt
 
+from text_normalizer import normalize_txt
 
 parser = argparse.ArgumentParser("Align a reference file and a corresponding wav file")
 parser.add_argument(
@@ -36,11 +39,19 @@ parser.add_argument(
 )
 parser.add_argument(
     "--wav",
-    default="/home/ctsoukala/transformers/audio_files/R_01_NK9dIF.wav",
+    default="/data/scratch/filotis/web_voice_collection/selma_fil42_1652106524207.wav",
     type=str,
     help="the audio file that will be aligned",
 )
+parser.add_argument(
+    "--ref",
+    default="/data/scratch/filotis/web_voice_collection/selma_fil42_1652106524207.txt",
+    type=str,
+    help="The reference txt file with the transcription",
+)
+
 args = parser.parse_args()
+
 
 # matplotlib.rcParams['figure.figsize'] = [16.0, 4.8]
 torch.random.manual_seed(args.seed)
@@ -52,13 +63,10 @@ device = torch.device(
 # model = bundle.get_model().to(device)
 # labels = bundle.get_labels()
 
+# load and normalize the reference file
+transcript = normalize_txt(args.ref)
+transcript = transcript.replace(" ", "|")
 
-def split_word(sentence):
-    """
-    splits a sentence into characters
-    @sentence: a string
-    """
-    return list(sentence)
 
 def collect_references_from_path(reference_path):
     """
@@ -73,6 +81,24 @@ def collect_references_from_path(reference_path):
     return ref_list
 
 
+def load_dict_tokens(references=None):
+    """
+    Create or load a dict with the vocabulary tokens
+    """
+    if references:
+        # FIXME: the labels seemed empty
+        alphabet_characters = list(references)
+        labels = set(list(itertools.chain(*alphabet_characters)))
+        dictionary = {c: i for i, c in enumerate(labels)}
+    else:
+        with open("vocab-west-slavic.json", "r", encoding="utf-8") as jhandler:
+            dictionary = json.load(jhandler)
+        dictionary["ǽ"] = 55
+        dictionary["ņ"] = 56
+        dictionary["ǘ"] = 57
+    return dictionary
+
+
 references = collect_references_from_path(reference_path=args.corpus_path)
 
 model = Wav2Vec2ForCTC.from_pretrained(args.model_name).to(device)
@@ -82,7 +108,6 @@ processor = Wav2Vec2Processor.from_pretrained(args.model_name)
 
 with torch.inference_mode():
     waveform, sampling_rate = librosa.load(args.wav, sr=16000)
-
     inputs = processor(
         [waveform], sampling_rate=16_000, return_tensors="pt", padding=True
     ).to(device)
@@ -93,14 +118,13 @@ with torch.inference_mode():
     # emission = predicted_ids
     emission = predicted_ids[0].cpu().detach()
 
-transcript = "Na isój düņó íma türlǘ türlǘ hálove Na isój düņó íma türlǘ türlǘ hálove i sǽkotri si zno tógavokne hála. Ja at kak so som radíl, ne som vídaval húbava déne. Na beš jašindá so upári sas parlívo vódo pa cǽlo snágoso. Daktórjeto mi itagýne velího, néma hilǽče za da mo izgovǿt, velího mi še mrøm, alá faf Seleník mi nájdaho lǽka i kurtelísa so. Tamám so izgoví ad upárenoto razbalǽh so pak huzlý na sekis jašindá. Pak mo atkáraho na Seleník i itám sedǽšo mlógo godíny pa astanéne. Dvaš kerét mi pak daktórjeto velího še mrøm, alá so i dvášto kurtalísa. Na on sekís jašindá atída da so účem na Seleník, ištášo da stánom avkátin, alá na mažý da dóvaršom mečítete, óti ad múček ímom faf ačíse annók hastalýka i na móžom da vídem húbe. Na irmí bir so vórna at Seleník, alá be itám zagálil annó mómo, pak tja na ištášo níta da mo glǿda. Za to ja zafáti her akšám da píjem durgý da záspem apít. Azám atfóri annó kavenǿ, alá na rábatæšo játse. Čétri godíny sétna je zatvóri. Éšte béšo ne zatvárel dükǽnate, agýta so ažóni. Spazná annó mómo ad Aglinána, zagálihme so i ažónihme so. Agýta so ažónihme, namǽhme nagadéno kóšto. Annó godíno sedǽhme faf annó hadajó. Segána ímame dve déti, annó mómiče na tri godíny i annó kópelče na annó godíno. Síčkoso ta no je tamám, akú si ja imǽšo annó rábato. Alá némom rábato, ne óti na íštom da rábatem, alá óti paradí hastalýkase faf ačíse na móžom da právem kakvó še da je rábato. Žanána na móža da rábati, óti íma dve déti da kúti. I atkák némame rábato, némame ni parý. Le žóganek vídem mólem go da mi nájde annó rábato da móžom da je právem, alá mi vrítsi pamágot le sas ustána. Alá kaná da prajš, atkák cæl hükümét na móža da mo kladé na annó rábato, insános še mi nájdot rábato? Pak da víkom šǘker, mlózi insán mi pamágot, alá ja íštom ní kotrí da mi na pamága, alá da si nájdom rábato. Za móne mi so hič na adbáve, za dečjána i za žanóno bérom kahór. Néma po parátiko rábato ad fukaralýkase na isój düņó, da íšte déteno annó garidáki, annó čokoláto i ty da némaš parý da mu kúpiš, da némot prǽsno dečjána i ty da zímaš na ødǘnč parý za da gi na astájš pres prǽsno, da íšte žanána da íde sas drúgy komšújky na pazáre da kúpi drípy dečǿmne i ty da némaš parý da ji dadéš. Daktóron da písava lǽka dečǿmne i ty da némaš parý da gi kúpiš. Tamám vǽravom ta íma i po betér ad fukaralýkase, alá je ne hič koláj da kútiš dve déti i da némaš fránka faf ǧübǿto. Naj golǽmyjen mi düšmánin danó na prekárava, kaknása ja prekára da isǽ."
-transcript = normalize_string(transcript)
 
-alphabet_characters = [split_word(phrase) for phrase in references]
-assert list(references) != alphabet_characters
-labels = set(list(itertools.chain(*alphabet_characters)))
-dictionary = {c: i for i, c in enumerate(labels)}
+# FIXME: converted to tensor because it breaks later
+waveform = torch.from_numpy(waveform)
 
+dictionary = load_dict_tokens()
+print(dictionary)
+print(transcript)
 tokens = [dictionary[c] for c in transcript]
 # print(list(zip(transcript, tokens)))
 
@@ -335,6 +359,11 @@ def plot_alignments(trellis, segments, word_segments, waveform):
             ax1.annotate(f"{seg.score:.2f}", (seg.start, i + 4), fontsize=8)
 
     # The original waveform
+    # FIXME: waveform is 0.0 and it breaks!
+    if waveform == 0.0:
+        waveform = torch.zeros(trellis.size())
+    print(waveform, trellis)
+
     ratio = waveform.size(0) / (trellis.size(0) - 1)
     ax2.plot(waveform)
     for word in word_segments:
@@ -365,12 +394,14 @@ def display_segment(i):
     A trick to embed the resulting audio to the generated file.
     `IPython.display.Audio` has to be the last call in a cell,
     and there should be only one call par cell."""
-    ratio = waveform.size(1) / (trellis.size(0) - 1)
+    ratio = 1  # FIXME:waveform is 0.0 and it breaks!  waveform.size(1) / (trellis.size(0) - 1)
     word = word_segments[i]
     x0 = int(ratio * word.start)
     x1 = int(ratio * word.end)
     filename = f"_assets/{i}_{word.label}.wav"
-    torchaudio.save(filename, waveform[:, x0:x1], args.sample_rate)
+    # FIXME: this should work torchaudio.save(filename, waveform[:, x0:x1], args.sample_rate)
+    new_waveform = torch.from_numpy(waveform)
+    torchaudio.save(filename, new_waveform[x0:x1], args.sample_rate)
     print(
         f"{word.label} ({word.score:.2f}): {x0 / args.sample_rate:.3f} - {x1 / args.sample_rate:.3f} sec"
     )
