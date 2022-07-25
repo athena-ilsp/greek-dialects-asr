@@ -2,10 +2,8 @@
 Script to align wav and text files
 """
 import argparse
-import itertools
 import json
 from dataclasses import dataclass
-from pathlib import Path
 import wave
 
 import IPython
@@ -31,12 +29,6 @@ parser.add_argument(
 )
 parser.add_argument(
     "--sample_rate", "-sr", default=16000, help="The wav audio file sample rate"
-)
-parser.add_argument(
-    "--corpus_path",
-    type=str,
-    help="All the txt reference files of the corpus",
-    default="/data/scratch/filotis/studio/",
 )
 parser.add_argument(
     "--wav",
@@ -69,37 +61,15 @@ transcript = normalize_txt(args.ref)
 transcript = transcript.replace(" ", "|")
 
 
-def collect_references_from_path(reference_path):
-    """
-    Helper function that loops through a directory and looks for
-    reference txt files. It returns a list of all normalized text
-    @txt_path: path to reference files
-    """
-    ref_list = []
-    reference_files = Path(reference_path).rglob("*.txt")
-    for ref in reference_files:
-        ref_list.append(normalize_txt(txt_path=ref))
-    return ref_list
-
-
-# references = collect_references_from_path(reference_path=args.corpus_path)
-
-
-def load_dict_tokens(references=None):
+def load_dict_tokens():
     """
     Create or load a dict with the vocabulary tokens
     """
-    if references:
-        # FIXME: the labels seemed empty
-        alphabet_characters = list(references)
-        labels = set(list(itertools.chain(*alphabet_characters)))
-        dictionary = {c: i for i, c in enumerate(labels)}
-    else:
-        with open("vocab-west-slavic.json", "r", encoding="utf-8") as jhandler:
-            dictionary = json.load(jhandler)
-        # dictionary["ǽ"] = 55
-        # dictionary["ņ"] = 56
-        # dictionary["ǘ"] = 57
+    with open("vocab-west-slavic.json", "r", encoding="utf-8") as jhandler:
+        dictionary = json.load(jhandler)
+    # dictionary["ǽ"] = 55
+    # dictionary["ņ"] = 56
+    # dictionary["ǘ"] = 57
     return dictionary
 
 
@@ -154,7 +124,6 @@ def get_trellis(emission, tokens, blank_id=0):
     trellis = torch.full((num_frame + 1, num_tokens + 1), -float("inf"))
     trellis[:, 0] = 0
     for t in range(num_frame):
-        print(t)
         trellis[t + 1, 1:] = torch.maximum(
             # Score for staying at the same token
             trellis[t, 1:] + emission[t, blank_id],
@@ -416,11 +385,12 @@ def display_segment(i):
     new_waveform = torch.from_numpy(waveform)
     ####torchaudio.save(filename, new_waveform[x0:x1], args.sample_rate)
     print(
-        f"{word.label} ({word.score:.2f}): {x0 / args.sample_rate:.3f} - {x1 / args.sample_rate:.3f} sec, {x0} - {x1}"
+        f"{word.label} ({word.score:.2f}): "
+        f"{x0 / args.sample_rate:.3f} - {x1 / args.sample_rate:.3f} sec, {x0} - {x1}"
     )
     return filename  # IPython.display.Audio(filename)
 
 
 # Generate the audio for each segment
-for i in range(transcript.count("|")):
+for i in range(transcript.count("|") + 1):
     display_segment(i)
