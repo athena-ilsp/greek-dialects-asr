@@ -6,6 +6,7 @@ import itertools
 import json
 from dataclasses import dataclass
 from pathlib import Path
+import wave
 
 import IPython
 import librosa
@@ -81,6 +82,9 @@ def collect_references_from_path(reference_path):
     return ref_list
 
 
+# references = collect_references_from_path(reference_path=args.corpus_path)
+
+
 def load_dict_tokens(references=None):
     """
     Create or load a dict with the vocabulary tokens
@@ -93,13 +97,11 @@ def load_dict_tokens(references=None):
     else:
         with open("vocab-west-slavic.json", "r", encoding="utf-8") as jhandler:
             dictionary = json.load(jhandler)
-        dictionary["ǽ"] = 55
-        dictionary["ņ"] = 56
-        dictionary["ǘ"] = 57
+        # dictionary["ǽ"] = 55
+        # dictionary["ņ"] = 56
+        # dictionary["ǘ"] = 57
     return dictionary
 
-
-references = collect_references_from_path(reference_path=args.corpus_path)
 
 model = Wav2Vec2ForCTC.from_pretrained(args.model_name).to(device)
 # tokenizer = Wav2Vec2CTCTokenizer.from_pretrained("./", unk_token="[UNK]", pad_token="[PAD]", word_delimiter_token="|")
@@ -108,9 +110,13 @@ processor = Wav2Vec2Processor.from_pretrained(args.model_name)
 
 with torch.inference_mode():
     waveform, sampling_rate = librosa.load(args.wav, sr=16000)
+    # waveform, _ = torchaudio.load(args.wav)
     inputs = processor(
         [waveform], sampling_rate=16_000, return_tensors="pt", padding=True
     ).to(device)
+    # inputs = processor(
+    #    waveform[3:].to(device), sampling_rate=16_000, return_tensors="pt", padding=True
+    # ).to(device)
 
     logits = model(inputs.input_values, attention_mask=inputs.attention_mask).logits
     predicted_ids = torch.log_softmax(logits, dim=-1)  # torch.argmax(logits, dim=-1)
@@ -120,7 +126,7 @@ with torch.inference_mode():
 
 
 # FIXME: converted to tensor because it breaks later
-waveform = torch.from_numpy(waveform)
+# waveform = torch.from_numpy(waveform)
 
 dictionary = load_dict_tokens()
 print(dictionary)
@@ -148,6 +154,7 @@ def get_trellis(emission, tokens, blank_id=0):
     trellis = torch.full((num_frame + 1, num_tokens + 1), -float("inf"))
     trellis[:, 0] = 0
     for t in range(num_frame):
+        print(t)
         trellis[t + 1, 1:] = torch.maximum(
             # Score for staying at the same token
             trellis[t, 1:] + emission[t, blank_id],
@@ -361,6 +368,7 @@ def plot_alignments(trellis, segments, word_segments, waveform):
     # The original waveform
     # FIXME: waveform is 0.0 and it breaks!
     if waveform == 0.0:
+        print("trellis size:", trellis.size())
         waveform = torch.zeros(trellis.size())
     print(waveform, trellis)
 
@@ -383,34 +391,36 @@ def plot_alignments(trellis, segments, word_segments, waveform):
     ax2.set_xlim(0, waveform.size(-1))
 
 
-plot_alignments(
-    trellis, segments, word_segments, waveform[0],
-)
-plt.show()
+# plot_alignments(
+#    trellis, segments, word_segments, waveform[0],
+# )
+# plt.show()
 
 
 def display_segment(i):
-    """Display the aligned segment. 
+    """Display the aligned segment.
     A trick to embed the resulting audio to the generated file.
     `IPython.display.Audio` has to be the last call in a cell,
     and there should be only one call par cell."""
     ratio = 1  # FIXME:waveform is 0.0 and it breaks!  waveform.size(1) / (trellis.size(0) - 1)
+    # print(waveform)
+    # print(type(waveform))
+    # ratio = waveform.size(1) / (trellis.size(0) - 1)
     word = word_segments[i]
     x0 = int(ratio * word.start)
     x1 = int(ratio * word.end)
-    filename = f"_assets/{i}_{word.label}.wav"
-    # FIXME: this should work torchaudio.save(filename, waveform[:, x0:x1], args.sample_rate)
+    filename = f"aligned/{i}_{word.label}.wav"
+    # FIXME: this should work:
+    # torchaudio.save(filename, waveform[:, x0:x1], args.sample_rate)
+    # try instead:
     new_waveform = torch.from_numpy(waveform)
-    torchaudio.save(filename, new_waveform[x0:x1], args.sample_rate)
+    ####torchaudio.save(filename, new_waveform[x0:x1], args.sample_rate)
     print(
-        f"{word.label} ({word.score:.2f}): {x0 / args.sample_rate:.3f} - {x1 / args.sample_rate:.3f} sec"
+        f"{word.label} ({word.score:.2f}): {x0 / args.sample_rate:.3f} - {x1 / args.sample_rate:.3f} sec, {x0} - {x1}"
     )
-    return IPython.display.Audio(filename)
+    return filename  # IPython.display.Audio(filename)
 
 
 # Generate the audio for each segment
-print(transcript)
-# IPython.display.Audio(args.wav)
-
-display_segment(0)
-display_segment(1)
+for i in range(transcript.count("|")):
+    display_segment(i)

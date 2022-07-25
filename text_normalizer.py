@@ -22,25 +22,8 @@ MONTHS = {
     12: "Dekémvrios",
 }
 
-CHARS = {
-    "ü": "ue",
-    "ö": "oe",
-    "ï": "i",
-    "ë": "e",
-    "ã": "a",
-    "à": "á",
-    "ø": "o",
-    "å": "ó",
-    "î": "i",
-    "ñ": "ň",
-    "ç": "s",
-    "ć": "č",
-    "þ": "t",
-    "ß": "ss",
-    "ę": "en",
-    "ą": "an",
-    "æ": "ae",
-}
+# replace pomak characters that don't exist in the current model(s)
+CHARS = {"ņ": "n", "ü": "u", "ǘ": "u"}
 
 
 def date2words(sentence, return_separator=False):
