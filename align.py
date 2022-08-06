@@ -3,8 +3,8 @@ Script to align wav and text files
 """
 import argparse
 import json
-from dataclasses import dataclass
 import wave
+from dataclasses import dataclass
 
 import IPython
 import librosa
