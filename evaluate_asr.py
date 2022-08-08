@@ -64,10 +64,7 @@ class TextToSpeechEvaluation:
     def transcribe(self, speech_array):
         """transcribe an audio array"""
         inputs = self.processor(
-            [speech_array],
-            sampling_rate=16_000,
-            return_tensors="pt",
-            padding=True,
+            [speech_array], sampling_rate=16_000, return_tensors="pt", padding=True,
         )  # .to("cuda")
         with torch.no_grad():
             logits = self.model(
@@ -149,10 +146,7 @@ if __name__ == "__main__":
         action="store_true",
     )
     parser.add_argument(
-        "--cuda",
-        help="Whether to use the GPU",
-        default=False,
-        action="store_true",
+        "--cuda", help="Whether to use the GPU", default=False, action="store_true",
     )
     parser.add_argument(
         "--results_fname",
