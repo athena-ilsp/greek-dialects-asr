@@ -16,17 +16,17 @@ from text_normalizer import normalize_txt
 
 
 def show_percentage(error_rate):
-    """ Helper function that rounds up the WER, CER percentages """
+    """Helper function that rounds up the WER, CER percentages"""
     return round(error_rate * 100, 2)
 
 
 def compute_metrics(references, transcriptions, results_fname, audio_fnames=None):
-    """ Computes WER and CER metrics given a reference (ground truth)
+    """Computes WER and CER metrics given a reference (ground truth)
     and a transcription (prediction)
     @references: ground truth list
     @transcriptions: predictions list
     @results_fname: csv file in which the resutls will be saved
-    @audio_fnames: a list with the corresponding audio file names. """
+    @audio_fnames: a list with the corresponding audio file names."""
     wer_result = wer(truth=references, hypothesis=transcriptions)
     print("Total WER:", show_percentage(wer_result))
 
@@ -53,7 +53,7 @@ class TextToSpeechEvaluation:
     """
 
     def __init__(self, model_name, use_cuda=False):
-        """ Load model and processor """
+        """Load model and processor"""
         # load one of the hugging face models
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() and use_cuda else "cpu"
@@ -62,9 +62,12 @@ class TextToSpeechEvaluation:
         self.processor = Wav2Vec2Processor.from_pretrained(model_name)
 
     def transcribe(self, speech_array):
-        """ transcribe an audio array """
+        """transcribe an audio array"""
         inputs = self.processor(
-            [speech_array], sampling_rate=16_000, return_tensors="pt", padding=True,
+            [speech_array],
+            sampling_rate=16_000,
+            return_tensors="pt",
+            padding=True,
         )  # .to("cuda")
         with torch.no_grad():
             logits = self.model(
@@ -146,7 +149,10 @@ if __name__ == "__main__":
         action="store_true",
     )
     parser.add_argument(
-        "--cuda", help="Whether to use the GPU", default=False, action="store_true",
+        "--cuda",
+        help="Whether to use the GPU",
+        default=False,
+        action="store_true",
     )
     parser.add_argument(
         "--results_fname",
