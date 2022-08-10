@@ -9,9 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
+import librosa
 import numpy as np
 import torch
-from datasets import Audio, load_dataset, load_metric
+from jiwer import cer, wer
 from transformers import (
     Trainer,
     TrainingArguments,
@@ -22,6 +23,180 @@ from transformers import (
 )
 
 from text_normalizer import normalize_txt
+
+
+class PomakDataset(torch.utils.data.Dataset):
+    """Pomak Dataset"""
+
+    def __init__(self, path, sentence, array):
+        self.path = path
+        self.sentence = sentence
+        self.array = array
+        self.input_values = {}
+        self.labels = {}
+
+    def __getitem__(self, key):
+        """overwrites __getitem__ to return value of each key"""
+        if key == "path":
+            return self.path
+        if key == "sentence":
+            return self.sentence
+        if key == "array":
+            return self.array
+        if key == "input_values":
+            return self.input_values
+        if key == "labels":
+            return self.labels
+        return None
+
+    def __setitem__(self, item, value):
+        if item == "input_values":
+            self.input_values = value
+        elif item == "labels":
+            self.labels = value
+
+    def __len__(self):
+        return len(self.sentence)
+
+    def __maxlen__(self):
+        longer_sentence = max(
+            self.input_values, key=lambda k: len(self.input_values[k])
+        )
+        return len(self.input_values[longer_sentence])
+
+    def __maxlenlabels__(self):
+        return max([len(x) for x in self.labels])
+
+
+class Wav2VecFineTuner:
+    """class with helper scripts to allow fine-tuning of a wav2vec model"""
+
+    def __init__(
+        self, vocab_json_file, word_delimiter_token, pretrained_model, output_model_name
+    ):
+        tokenizer = Wav2Vec2CTCTokenizer(
+            vocab_json_file,
+            unk_token="[UNK]",
+            pad_token="[PAD]",
+            word_delimiter_token=word_delimiter_token,
+            padding=True,  # ADDED
+        )
+
+        feature_extractor = Wav2Vec2FeatureExtractor(
+            feature_size=1,
+            sampling_rate=16000,
+            padding_value=0.0,
+            do_normalize=True,
+            return_attention_mask=True,
+            padding=True,  # added
+        )
+
+        self.processor = Wav2Vec2Processor(
+            feature_extractor=feature_extractor, tokenizer=tokenizer
+        )
+        self.processor.save_pretrained(os.path.basename(output_model_name))
+
+        # might need to adapt hyperparams
+        self.model = Wav2Vec2ForCTC.from_pretrained(
+            pretrained_model,
+            attention_dropout=0.1,
+            hidden_dropout=0.1,
+            feat_proj_dropout=0.0,
+            mask_time_prob=0.05,
+            layerdrop=0.1,
+            ctc_loss_reduction="mean",
+            pad_token_id=self.processor.tokenizer.pad_token_id,
+            vocab_size=len(self.processor.tokenizer),
+        )
+        self.model.freeze_feature_encoder()
+        self.model.gradient_checkpointing_enable()
+
+        # set training params
+        self.training_args = TrainingArguments(
+            output_dir=args.output_model,
+            group_by_length=True,
+            per_device_train_batch_size=1,  # 16,
+            gradient_accumulation_steps=2,
+            evaluation_strategy="steps",
+            num_train_epochs=30,
+            fp16=True,
+            save_steps=100,
+            eval_steps=100,
+            logging_steps=10,
+            learning_rate=3e-4,
+            warmup_steps=500,
+            save_total_limit=2,
+        )
+
+    def prepare_dataset(self, audio_path, sampling_rate=16000):
+        """load the input (wav and reference) files in the expected dataset format"""
+        audio_paths = Path(audio_path).rglob("*.[wm][ap][v3]")  # wav or mp3
+
+        references = []
+        paths = []
+        speech_arrays = []
+        # audio_info = []
+        for audio_fname in audio_paths:
+            reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
+            # proceed only if there's a reference file as well
+            if os.path.isfile(reference_fname):
+                references.append(normalize_txt(reference_fname))
+                paths.append(audio_fname)
+                speech_array, _ = librosa.load(audio_fname, sr=sampling_rate)
+                speech_arrays.append(speech_array)
+        batch = PomakDataset(
+            path=paths, sentence=references, array=np.array(speech_arrays)
+        )
+        for idx, s_array in enumerate(batch["array"]):
+            batch["input_values"][idx] = self.processor(
+                s_array, sampling_rate=sampling_rate
+            ).input_values[0]
+        # FIXME: add padding to allow batches
+        # batch["input_values"] = self.processor(
+        #    batch["array"], sampling_rate=sampling_rate
+        # ).input_values[0]
+        with self.processor.as_target_processor():
+            batch["labels"] = self.processor(batch["sentence"]).input_ids
+        return batch
+
+    def compute_metrics(self, pred):
+        """compute WER"""
+        pred_logits = pred.predictions
+        pred_ids = np.argmax(pred_logits, axis=-1)
+
+        pred.label_ids[pred.label_ids == -100] = self.processor.tokenizer.pad_token_id
+
+        pred_str = self.processor.batch_decode(pred_ids)
+        # we do not want to group tokens when computing the metrics
+        label_str = self.processor.batch_decode(pred.label_ids, group_tokens=False)
+
+        wer_result = wer(truth=label_str, hypothesis=pred_str)
+        cer_result = cer(truth=label_str, hypothesis=pred_str)
+        return {"wer": wer_result, "cer": cer_result}
+
+    def train_model(self, training_set, test_set):
+        """start model training/fine-tuning"""
+        print(training_set.__maxlen__(), training_set.__maxlenlabels__())
+        print("----")
+        trainer = Trainer(
+            model=self.model,
+            data_collator=DataCollatorCTCWithPadding(
+                processor=self.processor,
+                padding=True,
+                max_length=max(
+                    [training_set.__maxlen__(), test_set.__maxlen__()]
+                ),  # ADDED
+                max_length_labels=max(
+                    [training_set.__maxlenlabels__(), test_set.__maxlenlabels__()]
+                ),  # added
+            ),
+            args=self.training_args,
+            compute_metrics=self.compute_metrics,
+            train_dataset=training_set,
+            eval_dataset=test_set,
+            tokenizer=self.processor.feature_extractor,
+        )
+        trainer.train()
 
 
 def parse_arguments():
@@ -46,9 +221,14 @@ def parse_arguments():
         help="The name of the resulting fine-tuned model",
     )
     parser.add_argument(
+        "--vocab_json_file",
+        default="vocab.json",
+        help="The name of the vocabulary output file.",
+    )
+    parser.add_argument(
         "--word_delimiter_token",
-        default="|",
-        help="The token separating words. It can be, for instance, a single space or a pipe",
+        default=" ",
+        help="The token separating words. You might want to use a pipe instead of a space to make it more visible",
     )
 
     return parser.parse_args()
@@ -67,13 +247,13 @@ def collect_references_from_path(reference_path):
     return ref_list
 
 
-def prepare_labels_and_vocab_dict(reference_path, word_delimiter):
+def create_vocab_dict(reference_path, word_delimiter, vocab_fname):
     """prepares the vocab.json file and the labels based on the reference files"""
     references = collect_references_from_path(reference_path=reference_path)
 
     alphabet_characters = list(references)
     sorted_labels = sorted(set(list(itertools.chain(*alphabet_characters))))
-    vocab_dict = {c: i for i, c in enumerate(labels)}
+    vocab_dict = {c: i for i, c in enumerate(sorted_labels)}
     # (optionally) make it clear that the space is a separate token, by adding a different char
     if word_delimiter != " ":
         vocab_dict[word_delimiter] = vocab_dict[" "]
@@ -81,24 +261,8 @@ def prepare_labels_and_vocab_dict(reference_path, word_delimiter):
     vocab_dict["[UNK]"] = len(vocab_dict)
     vocab_dict["[PAD]"] = len(vocab_dict)
 
-    with open("vocab.json", "w", encoding="utf-8") as vocab_file:
+    with open(vocab_fname, "w", encoding="utf-8") as vocab_file:
         json.dump(vocab_dict, vocab_file)
-    return sorted_labels
-
-
-# sampling rate: 16000Hz
-def prepare_dataset(batch):
-    """prepare the dataset"""
-    audio = batch["audio"]
-
-    # batched output is "un-batched"
-    batch["input_values"] = processor(
-        audio["array"], sampling_rate=audio["sampling_rate"]
-    ).input_values[0]
-
-    with processor.as_target_processor():
-        batch["labels"] = processor(batch["sentence"]).input_ids
-    return batch
 
 
 @dataclass
@@ -177,92 +341,22 @@ class DataCollatorCTCWithPadding:
         return batch
 
 
-def compute_metrics(pred):
-    """compute WER"""
-    pred_logits = pred.predictions
-    pred_ids = np.argmax(pred_logits, axis=-1)
-
-    pred.label_ids[pred.label_ids == -100] = processor.tokenizer.pad_token_id
-
-    pred_str = processor.batch_decode(pred_ids)
-    # we do not want to group tokens when computing the metrics
-    label_str = processor.batch_decode(pred.label_ids, group_tokens=False)
-
-    wer = wer_metric.compute(predictions=pred_str, references=label_str)
-
-    return {"wer": wer}
-
-
 if __name__ == "__main__":
     args = parse_arguments()
-
-    labels = prepare_labels_and_vocab_dict(
-        reference_path=args.corpus_dir, word_delimiter=args.word_delimiter
+    # prepare vocab.json file
+    create_vocab_dict(
+        reference_path=args.corpus_dir,
+        word_delimiter=args.word_delimiter_token,
+        vocab_fname=args.vocab_json_file,
     )
 
-    tokenizer = Wav2Vec2CTCTokenizer(
-        "./vocab.json",
-        unk_token="[UNK]",
-        pad_token="[PAD]",
-        word_delimiter_token=args.word_delimiter,
+    ft_trainer = Wav2VecFineTuner(
+        vocab_json_file=args.vocab_json_file,
+        word_delimiter_token=args.word_delimiter_token,
+        pretrained_model=args.pretrained_model,
+        output_model_name=args.output_model,
     )
+    training_dataset = ft_trainer.prepare_dataset(audio_path=args.corpus_dir)
+    test_dataset = training_dataset
 
-    feature_extractor = Wav2Vec2FeatureExtractor(
-        feature_size=1,
-        sampling_rate=16000,
-        padding_value=0.0,
-        do_normalize=True,
-        return_attention_mask=True,
-    )
-
-    processor = Wav2Vec2Processor(
-        feature_extractor=feature_extractor, tokenizer=tokenizer
-    )
-
-    processor.save_pretrained(os.path.basename(args.output_model))
-
-    data_collator = DataCollatorCTCWithPadding(processor=processor, padding=True)
-    wer_metric = load_metric("wer")
-
-    # might need to adapt hyperparams
-    model = Wav2Vec2ForCTC.from_pretrained(
-        args.pretrained_model,
-        attention_dropout=0.1,
-        hidden_dropout=0.1,
-        feat_proj_dropout=0.0,
-        mask_time_prob=0.05,
-        layerdrop=0.1,
-        ctc_loss_reduction="mean",
-        pad_token_id=processor.tokenizer.pad_token_id,
-        vocab_size=len(processor.tokenizer),
-    )
-    model.freeze_feature_extractor()
-    model.gradient_checkpointing_enable()
-
-    training_args = TrainingArguments(
-        # output_dir="/content/gdrive/MyDrive/wav2vec2-large-xlsr-turkish-demo",
-        output_dir=args.output_model,
-        group_by_length=True,
-        per_device_train_batch_size=16,
-        gradient_accumulation_steps=2,
-        evaluation_strategy="steps",
-        num_train_epochs=30,
-        fp16=True,
-        save_steps=100,
-        eval_steps=100,
-        logging_steps=10,
-        learning_rate=3e-4,
-        warmup_steps=500,
-        save_total_limit=2,
-    )
-
-    trainer = Trainer(
-        model=model,
-        data_collator=data_collator,
-        args=training_args,
-        compute_metrics=compute_metrics,
-        train_dataset=common_voice_train,
-        eval_dataset=common_voice_test,
-        tokenizer=processor.feature_extractor,
-    )
-    trainer.train()
+    ft_trainer.train_model(training_set=training_dataset, test_set=test_dataset)

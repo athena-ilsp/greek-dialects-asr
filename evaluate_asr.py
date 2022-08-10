@@ -30,7 +30,7 @@ def compute_metrics(references, transcriptions, results_fname, audio_fnames=None
     wer_result = wer(truth=references, hypothesis=transcriptions)
     print("Total WER:", show_percentage(wer_result))
 
-    with open(results_fname, "w", encoding="UTF8") as fhandler:
+    with open(results_fname, "w", encoding="UTF-8") as fhandler:
         writer = csv.writer(fhandler, quoting=csv.QUOTE_NONNUMERIC)
         # write header
         writer.writerow(["file_name", "reference", "transcription", "wer", "cer"])
