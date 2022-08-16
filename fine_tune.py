@@ -5,90 +5,82 @@ import argparse
 import itertools
 import json
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
 import librosa
 import numpy as np
+import pandas as pd
 import torch
 from jiwer import cer, wer
-from transformers import (
-    Trainer,
-    TrainingArguments,
-    Wav2Vec2CTCTokenizer,
-    Wav2Vec2FeatureExtractor,
-    Wav2Vec2ForCTC,
-    Wav2Vec2Processor,
-)
+from transformers import (Trainer, TrainingArguments, Wav2Vec2CTCTokenizer,
+                          Wav2Vec2FeatureExtractor, Wav2Vec2ForCTC,
+                          Wav2Vec2Processor)
 
+from datasets import load_dataset
 from text_normalizer import normalize_txt
 
 
-class PomakDataset(torch.utils.data.Dataset):
-    """Pomak Dataset"""
+def create_dataset_csv(
+    corpus_path,
+    sampling_rate=16000,
+    dataset_name="pomak_studio_recordings.csv",
+    load_speech_array=False,
+):
+    """Create a csv containing the normalized reference and the speech arrays.
+    @corpus_path: the path containing wav/mp3 files and their reference txt files
+    @sampling_rate: the audio sampling rate (16000 by default)
+    @dataset_name: the output csv dataset name"""
+    audio_paths = Path(corpus_path).rglob("*.[wm][ap][v3]")  # wav or mp3
 
-    def __init__(self, path, sentence, array):
-        self.path = path
-        self.sentence = sentence
-        self.array = array
-        self.input_values = {}
-        self.labels = {}
-
-    def __getitem__(self, key):
-        """overwrites __getitem__ to return value of each key"""
-        if key == "path":
-            return self.path
-        if key == "sentence":
-            return self.sentence
-        if key == "array":
-            return self.array
-        if key == "input_values":
-            return self.input_values
-        if key == "labels":
-            return self.labels
-        return None
-
-    def __setitem__(self, item, value):
-        if item == "input_values":
-            self.input_values = value
-        elif item == "labels":
-            self.labels = value
-
-    def __len__(self):
-        return len(self.sentence)
-
-    def __maxlen__(self):
-        longer_sentence = max(
-            self.input_values, key=lambda k: len(self.input_values[k])
-        )
-        return len(self.input_values[longer_sentence])
-
-    def __maxlenlabels__(self):
-        return max([len(x) for x in self.labels])
+    normalized_ref = []
+    paths = []
+    speech_arrays = []
+    for audio_fname in audio_paths:
+        reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
+        # proceed only if there's a reference file as well
+        if os.path.isfile(reference_fname):
+            normalized_ref.append(normalize_txt(reference_fname).replace(' ', '|'))
+            paths.append(audio_fname)
+            if load_speech_array:
+                speech_array, _ = librosa.load(audio_fname, sr=sampling_rate)
+            else:
+                speech_array = []
+            speech_arrays.append(speech_array)
+    dataset = pd.DataFrame(
+        {"sentence": normalized_ref, "path": paths, "array": speech_arrays,}
+    )
+    dataset.to_csv(dataset_name)
 
 
 class Wav2VecFineTuner:
     """class with helper scripts to allow fine-tuning of a wav2vec model"""
 
     def __init__(
-        self, vocab_json_file, word_delimiter_token, pretrained_model, output_model_name
+        self,
+        vocab_json_file,
+        word_delimiter_token,
+        pretrained_model,
+        output_model_name,
+        no_cuda,
     ):
         tokenizer = Wav2Vec2CTCTokenizer(
             vocab_json_file,
             unk_token="[UNK]",
             pad_token="[PAD]",
             word_delimiter_token=word_delimiter_token,
-            padding=True,  # ADDED
+            # padding=True,  # ADDED
         )
 
         feature_extractor = Wav2Vec2FeatureExtractor(
             feature_size=1,
             sampling_rate=16000,
             padding_value=0.0,
-            do_normalize=True,
+            do_normalize=True, #False to remove
             return_attention_mask=True,
-            padding=True,  # added
+            # padding=True,  # added
         )
 
         self.processor = Wav2Vec2Processor(
@@ -106,55 +98,43 @@ class Wav2VecFineTuner:
             layerdrop=0.1,
             ctc_loss_reduction="mean",
             pad_token_id=self.processor.tokenizer.pad_token_id,
-            vocab_size=len(self.processor.tokenizer),
         )
+        # the vocabulary size will probably have a different size than the original model,
+        # we need to set it here
+        self.model.vocab_size = len(self.processor.tokenizer)
         self.model.freeze_feature_encoder()
         self.model.gradient_checkpointing_enable()
 
         # set training params
         self.training_args = TrainingArguments(
             output_dir=args.output_model,
-            group_by_length=True,
-            per_device_train_batch_size=1,  # 16,
+            group_by_length=False, #True,
+            per_device_train_batch_size=16,  # 4?
             gradient_accumulation_steps=2,
             evaluation_strategy="steps",
             num_train_epochs=30,
-            fp16=True,
+            fp16=not no_cuda,  # can only use with CUDA
             save_steps=100,
             eval_steps=100,
             logging_steps=10,
             learning_rate=3e-4,
             warmup_steps=500,
             save_total_limit=2,
+            no_cuda=no_cuda,  # added
         )
 
-    def prepare_dataset(self, audio_path, sampling_rate=16000):
-        """load the input (wav and reference) files in the expected dataset format"""
-        audio_paths = Path(audio_path).rglob("*.[wm][ap][v3]")  # wav or mp3
+    def prepare_dataset(self, batch, sampling_rate=16000):
+        """prepares the input values and labels for training"""
+        # at first I loaded the wav file in a numpy array in the dataset.
+        # However, we still need to load it because it's stored as a string in the csv file
+        # batch['array'] = np.frombuffer(f"{batch['array']}".encode(), dtype=np.float16)
+        # So the alternative is to load the file here:
+        batch["array"], _ = librosa.load(batch["path"], sr=sampling_rate)
 
-        references = []
-        paths = []
-        speech_arrays = []
-        # audio_info = []
-        for audio_fname in audio_paths:
-            reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
-            # proceed only if there's a reference file as well
-            if os.path.isfile(reference_fname):
-                references.append(normalize_txt(reference_fname))
-                paths.append(audio_fname)
-                speech_array, _ = librosa.load(audio_fname, sr=sampling_rate)
-                speech_arrays.append(speech_array)
-        batch = PomakDataset(
-            path=paths, sentence=references, array=np.array(speech_arrays)
-        )
-        for idx, s_array in enumerate(batch["array"]):
-            batch["input_values"][idx] = self.processor(
-                s_array, sampling_rate=sampling_rate
-            ).input_values[0]
-        # FIXME: add padding to allow batches
-        # batch["input_values"] = self.processor(
-        #    batch["array"], sampling_rate=sampling_rate
-        # ).input_values[0]
+        batch["input_values"] = self.processor(
+            batch["array"], sampling_rate=sampling_rate
+        ).input_values[0]
+
         with self.processor.as_target_processor():
             batch["labels"] = self.processor(batch["sentence"]).input_ids
         return batch
@@ -176,19 +156,10 @@ class Wav2VecFineTuner:
 
     def train_model(self, training_set, test_set):
         """start model training/fine-tuning"""
-        print(training_set.__maxlen__(), training_set.__maxlenlabels__())
-        print("----")
         trainer = Trainer(
             model=self.model,
             data_collator=DataCollatorCTCWithPadding(
-                processor=self.processor,
-                padding=True,
-                max_length=max(
-                    [training_set.__maxlen__(), test_set.__maxlen__()]
-                ),  # ADDED
-                max_length_labels=max(
-                    [training_set.__maxlenlabels__(), test_set.__maxlenlabels__()]
-                ),  # added
+                processor=self.processor, padding=True
             ),
             args=self.training_args,
             compute_metrics=self.compute_metrics,
@@ -204,58 +175,60 @@ def parse_arguments():
     parser = argparse.ArgumentParser("Script to fine-tune a wav2vec model")
 
     parser.add_argument(
-        "--corpus_dir",
+        "--corpus-dir",
         type=str,
         help="A path to the corpus containing the audio files (*.wav) and the respective \
             reference files (*.txt)",
         default="/data/scratch/filotis/studio/",
     )
     parser.add_argument(
-        "--pretrained_model",
-        default="facebook/wav2vec2-large-xlsr-53",
+        "--pretrained-model",
+        # default="facebook/wav2vec2-large-xlsr-53",
+        default="classla/wav2vec2-large-slavic-parlaspeech-hr",
         help="The model that will be fine-tuned",
     )
     parser.add_argument(
-        "--output_model",
+        "--output-model",
         default="./wav2vec2-large-xlsr-pomak-demo",
         help="The name of the resulting fine-tuned model",
     )
     parser.add_argument(
-        "--vocab_json_file",
+        "--vocab-json-file",
         default="vocab.json",
         help="The name of the vocabulary output file.",
     )
     parser.add_argument(
-        "--word_delimiter_token",
+        "--word-delimiter-token",
         default=" ",
-        help="The token separating words. You might want to use a pipe instead of a space to make it more visible",
+        help="The token separating words. You might want to use a pipe instead of\
+            a space to make it more visible",
+    )
+    parser.add_argument(
+        "--create-dataset",
+        default=False,
+        action="store_true",
+        help="Whether to create the csv dataset based on a corpus path",
+    )
+    parser.add_argument(
+        "--dataset-name",
+        default="studio_pomak_recordings.csv",
+        help="The csv name of the local dataset",
+    )
+    parser.add_argument(
+        "--cuda", help="Whether to use the GPU", default=False, action="store_true",
     )
 
     return parser.parse_args()
 
 
-def collect_references_from_path(reference_path):
-    """
-    Helper function that loops through a directory and looks for
-    reference txt files. It returns a list of all normalized text
-    @txt_path: path to reference files
-    """
-    ref_list = []
-    reference_files = Path(reference_path).rglob("*.txt")
-    for ref in reference_files:
-        ref_list.append(normalize_txt(txt_path=ref))
-    return ref_list
-
-
-def create_vocab_dict(reference_path, word_delimiter, vocab_fname):
+def create_vocab_dict(references, word_delimiter, vocab_fname):
     """prepares the vocab.json file and the labels based on the reference files"""
-    references = collect_references_from_path(reference_path=reference_path)
 
     alphabet_characters = list(references)
     sorted_labels = sorted(set(list(itertools.chain(*alphabet_characters))))
     vocab_dict = {c: i for i, c in enumerate(sorted_labels)}
     # (optionally) make it clear that the space is a separate token, by adding a different char
-    if word_delimiter != " ":
+    if word_delimiter != " " and " "in word_delimiter:
         vocab_dict[word_delimiter] = vocab_dict[" "]
         del vocab_dict[" "]
     vocab_dict["[UNK]"] = len(vocab_dict)
@@ -337,15 +310,27 @@ class DataCollatorCTCWithPadding:
         )
 
         batch["labels"] = labels
-
         return batch
 
 
 if __name__ == "__main__":
     args = parse_arguments()
-    # prepare vocab.json file
+
+    if args.create_dataset:
+        if not args.corpus_dir:
+            sys.exit(
+                "In order to create a csv dataset you need to provide a \
+                --corpus-dir with reference (.txt) and audio (.wav) files"
+            )
+        # create a csv file with the normalized reference sentence(s) and the wav file path
+        create_dataset_csv(corpus_path=args.corpus_dir, dataset_name=args.dataset_name)
+
+    training_dataset = load_dataset("csv", data_files=args.dataset_name, split="train")
+    test_dataset = training_dataset  # or load test split if available
+
+    # create the vocab.json file
     create_vocab_dict(
-        reference_path=args.corpus_dir,
+        references=training_dataset["sentence"],
         word_delimiter=args.word_delimiter_token,
         vocab_fname=args.vocab_json_file,
     )
@@ -355,8 +340,7 @@ if __name__ == "__main__":
         word_delimiter_token=args.word_delimiter_token,
         pretrained_model=args.pretrained_model,
         output_model_name=args.output_model,
+        no_cuda=not args.cuda,
     )
-    training_dataset = ft_trainer.prepare_dataset(audio_path=args.corpus_dir)
-    test_dataset = training_dataset
-
+    training_dataset = training_dataset.map(ft_trainer.prepare_dataset, num_proc=4)
     ft_trainer.train_model(training_set=training_dataset, test_set=test_dataset)
