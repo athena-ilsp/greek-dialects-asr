@@ -15,9 +15,9 @@ from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 from text_normalizer import normalize_txt
 
 
-def show_percentage(error_rate):
+def show_percentage(error_rate, dec_point=2):
     """Helper function that rounds up the WER, CER percentages"""
-    return round(error_rate * 100, 2)
+    return round(error_rate * 100, dec_point)
 
 
 def compute_metrics(references, transcriptions, results_fname, audio_fnames=None):
@@ -77,7 +77,7 @@ class TextToSpeechEvaluation:
         predicted_ids = torch.argmax(logits, dim=-1)
         return self.processor.batch_decode(predicted_ids), inputs.input_values
 
-    def evaluate_dir(self, audio_dir, results_filename, fine_tune=False):
+    def evaluate_dir(self, audio_dir, results_filename):
         """
         Collect all fnames from a dir (assuming that .mp3 and .wav are the only allowed file types)
         Transcribe them and compute the WER/CER metrics
@@ -92,30 +92,16 @@ class TextToSpeechEvaluation:
             if os.path.isfile(reference_fname):
                 audio_files.append(audio_fname)
                 speech_array, _ = librosa.load(audio_fname, sr=16000)
-                current_transcript, input_values = self.transcribe(speech_array)
+                current_transcript, _ = self.transcribe(speech_array)
                 transcriptions += current_transcript
 
                 # normalize the reference file
                 references.append(normalize_txt(reference_fname))
-
-                if fine_tune:
-                    # encode labels
-                    with self.processor.as_target_processor():
-                        labels = self.processor(
-                            references[-1], return_tensors="pt"
-                        ).input_ids
-
-                    # compute loss by passing labels
-                    loss = self.model(input_values, labels=labels).loss
-                    loss.backward()
             else:
                 print(
                     f"Missing reference file ({reference_fname}). Will exclude audio file \
                     ({audio_fname.name}) from the evaluation."
                 )
-
-        if fine_tune:
-            torch.save(self.model.state_dict(), "xlsr_finetuned")
 
         compute_metrics(references, transcriptions, results_filename, audio_files)
 
@@ -139,13 +125,6 @@ if __name__ == "__main__":
         default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
     )
     parser.add_argument(
-        "--fine-tune",
-        "-ft",
-        help="Whether to fine-tune the model",
-        default=False,
-        action="store_true",
-    )
-    parser.add_argument(
         "--cuda", help="Whether to use the GPU", default=False, action="store_true",
     )
     parser.add_argument(
@@ -166,5 +145,4 @@ if __name__ == "__main__":
     asr_eval.evaluate_dir(
         audio_dir=args.audio_path,
         results_filename=args.results_fname,
-        fine_tune=args.fine_tune,
     )

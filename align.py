@@ -61,15 +61,18 @@ transcript = normalize_txt(args.ref)
 transcript = transcript.replace(" ", "|")
 
 
-def load_dict_tokens():
+def load_dict_tokens(add_missing_characters=False):
     """
     Create or load a dict with the vocabulary tokens
     """
     with open("vocab-west-slavic.json", "r", encoding="utf-8") as jhandler:
         dictionary = json.load(jhandler)
-    # dictionary["ǽ"] = 55
-    # dictionary["ņ"] = 56
-    # dictionary["ǘ"] = 57
+
+    if add_missing_characters:
+        for char in ["ǽ", "ņ", "ǘ"]:
+            if char not in dictionary:
+                dictionary[char] = len(dictionary)
+
     return dictionary
 
 
