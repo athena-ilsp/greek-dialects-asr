@@ -15,19 +15,21 @@ import numpy as np
 import pandas as pd
 import torch
 from jiwer import cer, wer
-from transformers import (Trainer, TrainingArguments, Wav2Vec2CTCTokenizer,
-                          Wav2Vec2FeatureExtractor, Wav2Vec2ForCTC,
-                          Wav2Vec2Processor)
+from transformers import (
+    Trainer,
+    TrainingArguments,
+    Wav2Vec2CTCTokenizer,
+    Wav2Vec2FeatureExtractor,
+    Wav2Vec2ForCTC,
+    Wav2Vec2Processor,
+)
 
 from datasets import load_dataset
 from text_normalizer import normalize_txt
 
 
 def create_dataset_csv(
-    corpus_path,
-    sampling_rate=16000,
-    dataset_name="pomak_studio_recordings.csv",
-    load_speech_array=False,
+    corpus_path, dataset_name, sampling_rate=16000, load_speech_array=False,
 ):
     """Create a csv containing the normalized reference and the speech arrays.
     @corpus_path: the path containing wav/mp3 files and their reference txt files
@@ -42,11 +44,12 @@ def create_dataset_csv(
         reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
         # proceed only if there's a reference file as well
         if os.path.isfile(reference_fname):
-            normalized_ref.append(normalize_txt(reference_fname).replace(' ', '|'))
+            normalized_ref.append(normalize_txt(reference_fname))
             paths.append(audio_fname)
             if load_speech_array:
                 speech_array, _ = librosa.load(audio_fname, sr=sampling_rate)
             else:
+                # we will load it later, when reading the dataset
                 speech_array = []
             speech_arrays.append(speech_array)
     dataset = pd.DataFrame(
@@ -78,7 +81,7 @@ class Wav2VecFineTuner:
             feature_size=1,
             sampling_rate=16000,
             padding_value=0.0,
-            do_normalize=True, #False to remove
+            do_normalize=True,  # False to remove
             return_attention_mask=True,
             # padding=True,  # added
         )
@@ -108,7 +111,7 @@ class Wav2VecFineTuner:
         # set training params
         self.training_args = TrainingArguments(
             output_dir=args.output_model,
-            group_by_length=False, #True,
+            group_by_length=False,  # True,
             per_device_train_batch_size=16,  # 4?
             gradient_accumulation_steps=2,
             evaluation_strategy="steps",
@@ -123,12 +126,17 @@ class Wav2VecFineTuner:
             no_cuda=no_cuda,  # added
         )
 
-    def prepare_dataset(self, batch, sampling_rate=16000):
+    def prepare_dataset(self, batch, word_delimiter_token, sampling_rate=16000):
         """prepares the input values and labels for training"""
-        # at first I loaded the wav file in a numpy array in the dataset.
+
+        if word_delimiter_token != " ":
+            # further pre-process the reference to replace space with the correct word delimiter
+            batch["sentence"] = batch["sentence"].replace(" ", word_delimiter_token)
+
+        # At first I loaded the wav file in a numpy array in the dataset.
         # However, we still need to load it because it's stored as a string in the csv file
         # batch['array'] = np.frombuffer(f"{batch['array']}".encode(), dtype=np.float16)
-        # So the alternative is to load the file here:
+        # So the alternative is to load the file here.
         batch["array"], _ = librosa.load(batch["path"], sr=sampling_rate)
 
         batch["input_values"] = self.processor(
@@ -225,15 +233,19 @@ def create_vocab_dict(references, word_delimiter, vocab_fname):
     """prepares the vocab.json file and the labels based on the reference files"""
 
     alphabet_characters = list(references)
-    sorted_labels = sorted(set(list(itertools.chain(*alphabet_characters))))
+    # ignore the blank space/word delimiter for now, we'll add it at the very end
+    sorted_labels = [
+        x
+        for x in sorted(set(list(itertools.chain(*alphabet_characters))))
+        if x not in [" ", word_delimiter]
+    ]
     vocab_dict = {c: i for i, c in enumerate(sorted_labels)}
-    # (optionally) make it clear that the space is a separate token, by adding a different char
-    if word_delimiter != " " and " "in word_delimiter:
-        vocab_dict[word_delimiter] = vocab_dict[" "]
-        del vocab_dict[" "]
+    # add UNK(ownn) and PAD(ding) characters
     vocab_dict["[UNK]"] = len(vocab_dict)
     vocab_dict["[PAD]"] = len(vocab_dict)
-
+    # add the word delimiter at the end
+    vocab_dict[word_delimiter] = len(vocab_dict)
+    # save dict to file
     with open(vocab_fname, "w", encoding="utf-8") as vocab_file:
         json.dump(vocab_dict, vocab_file)
 
@@ -342,5 +354,12 @@ if __name__ == "__main__":
         output_model_name=args.output_model,
         no_cuda=not args.cuda,
     )
-    training_dataset = training_dataset.map(ft_trainer.prepare_dataset, num_proc=4)
+
+    training_dataset = training_dataset.map(
+        lambda x: ft_trainer.prepare_dataset(x, args.word_delimiter_token), num_proc=4
+    )
+    test_dataset = test_dataset.map(
+        lambda x: ft_trainer.prepare_dataset(x, args.word_delimiter_token), num_proc=4
+    )
+
     ft_trainer.train_model(training_set=training_dataset, test_set=test_dataset)
