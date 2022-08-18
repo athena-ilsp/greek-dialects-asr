@@ -3,14 +3,11 @@ Script to align wav and text files
 """
 import argparse
 import json
-import wave
 from dataclasses import dataclass
 
-import IPython
 import librosa
 import matplotlib.pyplot as plt
 import torch
-import torchaudio
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
 from text_normalizer import normalize_txt
@@ -25,7 +22,7 @@ parser.add_argument(
 )
 parser.add_argument("--seed", type=int, default=0, help="A seed for torch randomizer")
 parser.add_argument(
-    "--gpu", action="store_true", default=False, help="Use the GPU when available"
+    "--cuda", action="store_true", default=False, help="Use the GPU when available"
 )
 parser.add_argument(
     "--sample_rate", "-sr", default=16000, help="The wav audio file sample rate"
@@ -49,7 +46,7 @@ args = parser.parse_args()
 # matplotlib.rcParams['figure.figsize'] = [16.0, 4.8]
 torch.random.manual_seed(args.seed)
 device = torch.device(
-    "cpu" if not (args.gpu and torch.cuda.is_available()) else "cuda:0"
+    "cpu" if not (args.cuda and torch.cuda.is_available()) else "cuda:0"
 )
 
 # bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H

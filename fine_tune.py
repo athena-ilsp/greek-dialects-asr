@@ -5,57 +5,18 @@ import argparse
 import itertools
 import json
 import os
-import sys
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Dict, List, Optional, Union
 
 import librosa
 import numpy as np
-import pandas as pd
+import psutil
 import torch
-from jiwer import cer, wer
-from transformers import (
-    Trainer,
-    TrainingArguments,
-    Wav2Vec2CTCTokenizer,
-    Wav2Vec2FeatureExtractor,
-    Wav2Vec2ForCTC,
-    Wav2Vec2Processor,
-)
-
 from datasets import load_dataset
-from text_normalizer import normalize_txt
-
-
-def create_dataset_csv(
-    corpus_path, dataset_name, sampling_rate=16000, load_speech_array=False,
-):
-    """Create a csv containing the normalized reference and the speech arrays.
-    @corpus_path: the path containing wav/mp3 files and their reference txt files
-    @sampling_rate: the audio sampling rate (16000 by default)
-    @dataset_name: the output csv dataset name"""
-    audio_paths = Path(corpus_path).rglob("*.[wm][ap][v3]")  # wav or mp3
-
-    normalized_ref = []
-    paths = []
-    speech_arrays = []
-    for audio_fname in audio_paths:
-        reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
-        # proceed only if there's a reference file as well
-        if os.path.isfile(reference_fname):
-            normalized_ref.append(normalize_txt(reference_fname))
-            paths.append(audio_fname)
-            if load_speech_array:
-                speech_array, _ = librosa.load(audio_fname, sr=sampling_rate)
-            else:
-                # we will load it later, when reading the dataset
-                speech_array = []
-            speech_arrays.append(speech_array)
-    dataset = pd.DataFrame(
-        {"sentence": normalized_ref, "path": paths, "array": speech_arrays,}
-    )
-    dataset.to_csv(dataset_name)
+from jiwer import cer, wer
+from transformers import (Trainer, TrainingArguments, Wav2Vec2CTCTokenizer,
+                          Wav2Vec2FeatureExtractor, Wav2Vec2ForCTC,
+                          Wav2Vec2Processor)
 
 
 class Wav2VecFineTuner:
@@ -74,16 +35,22 @@ class Wav2VecFineTuner:
             unk_token="[UNK]",
             pad_token="[PAD]",
             word_delimiter_token=word_delimiter_token,
-            # padding=True,  # ADDED
         )
 
+        # feature_size: Speech models take a sequence of feature vectors as an input. While the
+        #               length of this sequence obviously varies, the feature size should not. Here,
+        #               feature size is 1 bc the model was trained on the raw speech signal
+        # padding_value: For batched inference, shorter inputs are padded with a specific value
+        # do_normalize: Whether the input should be *zero-mean-unit-variance* normalized or not.
+        #               Usually, speech models perform better when normalizing the input
+        # return_attention_mask: Whether the model should make use of an attention_mask for batched
+        #                        inference. XLSR-Wav2Vec2 models should use the attention_mask
         feature_extractor = Wav2Vec2FeatureExtractor(
             feature_size=1,
             sampling_rate=16000,
             padding_value=0.0,
-            do_normalize=True,  # False to remove
+            do_normalize=True,
             return_attention_mask=True,
-            # padding=True,  # added
         )
 
         self.processor = Wav2Vec2Processor(
@@ -91,7 +58,14 @@ class Wav2VecFineTuner:
         )
         self.processor.save_pretrained(os.path.basename(output_model_name))
 
-        # might need to adapt hyperparams
+        self.device = torch.device(
+            "cpu" if not (args.cuda and torch.cuda.is_available()) else "cuda:0"
+        )
+
+        # FIXME: might need to adapt some hyperparams, esp. dropout values. Current values
+        # (dropout rate, layer dropout, learning rate) are based on https://arxiv.org/abs/1904.08779
+        # pad_token_id: the model's and CTC's blank token.
+        # To save GPU mem, enable PyTorch's gradient checkpointing and set loss reduction to "mean"
         self.model = Wav2Vec2ForCTC.from_pretrained(
             pretrained_model,
             attention_dropout=0.1,
@@ -101,9 +75,9 @@ class Wav2VecFineTuner:
             layerdrop=0.1,
             ctc_loss_reduction="mean",
             pad_token_id=self.processor.tokenizer.pad_token_id,
-        )
+        ).to(self.device)
         # the vocabulary size will probably have a different size than the original model,
-        # we need to set it here
+        # we need to set it here otherwise it might break
         self.model.vocab_size = len(self.processor.tokenizer)
         self.model.freeze_feature_encoder()
         self.model.gradient_checkpointing_enable()
@@ -111,16 +85,19 @@ class Wav2VecFineTuner:
         # set training params
         self.training_args = TrainingArguments(
             output_dir=args.output_model,
-            group_by_length=False,  # True,
-            per_device_train_batch_size=16,  # 4?
-            gradient_accumulation_steps=2,
-            evaluation_strategy="steps",
-            num_train_epochs=30,
-            fp16=not no_cuda,  # can only use with CUDA
+            group_by_length=True,
+            per_device_train_batch_size=16,
+            per_device_eval_batch_size=16,
+            gradient_accumulation_steps=1,  # was: 2
+            gradient_checkpointing=True,  # to save GPU mem
+            eval_accumulation_steps=1,
+            evaluation_strategy="epoch",  # or steps
             save_steps=100,
             eval_steps=100,
-            logging_steps=10,
-            learning_rate=3e-4,
+            num_train_epochs=40,  # was: 30
+            fp16=not no_cuda,  # can only use with CUDA
+            logging_steps=100,  # was: 10
+            learning_rate=1e-3,  # was: 3e-4,
             warmup_steps=500,
             save_total_limit=2,
             no_cuda=no_cuda,  # added
@@ -129,9 +106,9 @@ class Wav2VecFineTuner:
     def prepare_dataset(self, batch, word_delimiter_token, sampling_rate=16000):
         """prepares the input values and labels for training"""
 
-        if word_delimiter_token != " ":
-            # further pre-process the reference to replace space with the correct word delimiter
-            batch["sentence"] = batch["sentence"].replace(" ", word_delimiter_token)
+        # if word_delimiter_token != " ":
+        #    # further pre-process the reference to replace space with the correct word delimiter
+        #    batch["sentence"] = batch["sentence"].replace(" ", word_delimiter_token)
 
         # At first I loaded the wav file in a numpy array in the dataset.
         # However, we still need to load it because it's stored as a string in the csv file
@@ -162,12 +139,12 @@ class Wav2VecFineTuner:
         cer_result = cer(truth=label_str, hypothesis=pred_str)
         return {"wer": wer_result, "cer": cer_result}
 
-    def train_model(self, training_set, test_set):
+    def train_model(self, training_set, test_set, use_padding=True):
         """start model training/fine-tuning"""
         trainer = Trainer(
             model=self.model,
             data_collator=DataCollatorCTCWithPadding(
-                processor=self.processor, padding=True
+                processor=self.processor, padding=use_padding
             ),
             args=self.training_args,
             compute_metrics=self.compute_metrics,
@@ -208,19 +185,13 @@ def parse_arguments():
     parser.add_argument(
         "--word-delimiter-token",
         default=" ",
-        help="The token separating words. You might want to use a pipe instead of\
+        help="The token separating words. You might want to use a pipe instead of \
             a space to make it more visible",
     )
     parser.add_argument(
-        "--create-dataset",
-        default=False,
-        action="store_true",
-        help="Whether to create the csv dataset based on a corpus path",
-    )
-    parser.add_argument(
         "--dataset-name",
-        default="studio_pomak_recordings.csv",
-        help="The csv name of the local dataset",
+        help="The file name of the .csv dataset containing the \
+            normalized reference text and the audio file path",
     )
     parser.add_argument(
         "--cuda", help="Whether to use the GPU", default=False, action="store_true",
@@ -233,18 +204,19 @@ def create_vocab_dict(references, word_delimiter, vocab_fname):
     """prepares the vocab.json file and the labels based on the reference files"""
 
     alphabet_characters = list(references)
-    # ignore the blank space/word delimiter for now, we'll add it at the very end
+    # ignore the word delimiter for now, we'll add it at the very beginning
     sorted_labels = [
         x
         for x in sorted(set(list(itertools.chain(*alphabet_characters))))
         if x not in [" ", word_delimiter]
     ]
+    # add the word delimiter at the beginning
+    sorted_labels.insert(0, word_delimiter)
     vocab_dict = {c: i for i, c in enumerate(sorted_labels)}
     # add UNK(ownn) and PAD(ding) characters
     vocab_dict["[UNK]"] = len(vocab_dict)
     vocab_dict["[PAD]"] = len(vocab_dict)
-    # add the word delimiter at the end
-    vocab_dict[word_delimiter] = len(vocab_dict)
+
     # save dict to file
     with open(vocab_fname, "w", encoding="utf-8") as vocab_file:
         json.dump(vocab_dict, vocab_file)
@@ -328,15 +300,6 @@ class DataCollatorCTCWithPadding:
 if __name__ == "__main__":
     args = parse_arguments()
 
-    if args.create_dataset:
-        if not args.corpus_dir:
-            sys.exit(
-                "In order to create a csv dataset you need to provide a \
-                --corpus-dir with reference (.txt) and audio (.wav) files"
-            )
-        # create a csv file with the normalized reference sentence(s) and the wav file path
-        create_dataset_csv(corpus_path=args.corpus_dir, dataset_name=args.dataset_name)
-
     training_dataset = load_dataset("csv", data_files=args.dataset_name, split="train")
     test_dataset = training_dataset  # or load test split if available
 
@@ -355,11 +318,17 @@ if __name__ == "__main__":
         no_cuda=not args.cuda,
     )
 
+    # the following pre-processing is using multi-processing but is non-batched.
+    # To use batched, change prepare_dataset() to load
+    # the wav files in batches and add batched=True, batch_size=16 arguments to map()
+    num_cpu = psutil.cpu_count() - 2  # use all but 2 CPUs (it's a fast process)
     training_dataset = training_dataset.map(
-        lambda x: ft_trainer.prepare_dataset(x, args.word_delimiter_token), num_proc=4
+        lambda x: ft_trainer.prepare_dataset(x, args.word_delimiter_token),
+        num_proc=num_cpu,
     )
     test_dataset = test_dataset.map(
-        lambda x: ft_trainer.prepare_dataset(x, args.word_delimiter_token), num_proc=4
+        lambda x: ft_trainer.prepare_dataset(x, args.word_delimiter_token),
+        num_proc=num_cpu,
     )
 
     ft_trainer.train_model(training_set=training_dataset, test_set=test_dataset)

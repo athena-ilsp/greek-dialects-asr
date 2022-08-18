@@ -58,7 +58,15 @@ class TextToSpeechEvaluation:
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() and use_cuda else "cpu"
         )
-        self.model = Wav2Vec2ForCTC.from_pretrained(model_name).to(self.device)
+        local_model_name = model_name
+        if os.path.isdir(local_model_name):
+            suffix = [
+                i for i in os.listdir(local_model_name) if i.startswith("checkpoint")
+            ]
+            if suffix:
+                local_model_name = os.path.join(local_model_name, suffix[0])
+        self.model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(self.device)
+        # the tokenizer configs, on the other hand, are not inside the checkpoint
         self.processor = Wav2Vec2Processor.from_pretrained(model_name)
 
     def transcribe(self, speech_array):
@@ -143,6 +151,5 @@ if __name__ == "__main__":
 
     asr_eval = TextToSpeechEvaluation(model_name=args.model, use_cuda=args.cuda)
     asr_eval.evaluate_dir(
-        audio_dir=args.audio_path,
-        results_filename=args.results_fname,
+        audio_dir=args.audio_path, results_filename=args.results_fname,
     )
