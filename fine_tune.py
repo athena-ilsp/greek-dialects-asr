@@ -14,9 +14,14 @@ import psutil
 import torch
 from datasets import load_dataset
 from jiwer import cer, wer
-from transformers import (Trainer, TrainingArguments, Wav2Vec2CTCTokenizer,
-                          Wav2Vec2FeatureExtractor, Wav2Vec2ForCTC,
-                          Wav2Vec2Processor)
+from transformers import (
+    Trainer,
+    TrainingArguments,
+    Wav2Vec2CTCTokenizer,
+    Wav2Vec2FeatureExtractor,
+    Wav2Vec2ForCTC,
+    Wav2Vec2Processor,
+)
 
 
 class Wav2VecFineTuner:
@@ -94,7 +99,7 @@ class Wav2VecFineTuner:
             evaluation_strategy="epoch",  # or steps
             save_steps=100,
             eval_steps=100,
-            num_train_epochs=40,  # was: 30
+            num_train_epochs=100,  # was: 30
             fp16=not no_cuda,  # can only use with CUDA
             logging_steps=100,  # was: 10
             learning_rate=1e-3,  # was: 3e-4,
@@ -157,15 +162,11 @@ class Wav2VecFineTuner:
 
 def parse_arguments():
     """helper script to parse command line arguments"""
-    parser = argparse.ArgumentParser("Script to fine-tune a wav2vec model")
-
-    parser.add_argument(
-        "--corpus-dir",
-        type=str,
-        help="A path to the corpus containing the audio files (*.wav) and the respective \
-            reference files (*.txt)",
-        default="/data/scratch/filotis/studio/",
+    parser = argparse.ArgumentParser(
+        "Script to fine-tune a wav2vec model",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
+
     parser.add_argument(
         "--pretrained-model",
         # default="facebook/wav2vec2-large-xlsr-53",
@@ -174,7 +175,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--output-model",
-        default="./wav2vec2-large-xlsr-pomak-demo",
+        default="./wav2vec2-pomak-demo",
         help="The name of the resulting fine-tuned model",
     )
     parser.add_argument(
@@ -184,7 +185,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--word-delimiter-token",
-        default=" ",
+        default="|",
         help="The token separating words. You might want to use a pipe instead of \
             a space to make it more visible",
     )
@@ -331,4 +332,9 @@ if __name__ == "__main__":
         num_proc=num_cpu,
     )
 
+    # remove redundant columns
+    training_dataset = training_dataset.remove_columns(["array", "path", "sentence"])
+    test_dataset = test_dataset.remove_columns(["array", "path", "sentence"])
+
+    # start training
     ft_trainer.train_model(training_set=training_dataset, test_set=test_dataset)

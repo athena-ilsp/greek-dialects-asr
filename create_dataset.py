@@ -23,14 +23,16 @@ def create_dataset_csv(corpus_path, dataset_name):
             normalized_ref.append(normalize_txt(reference_fname))
             paths.append(audio_fname)
     dataset = pd.DataFrame({"sentence": normalized_ref, "path": paths})
-    dataset.to_csv(dataset_name)
+    # write to csv without an index column
+    dataset.to_csv(dataset_name, index=False)
 
 
 def parse_arguments():
     """helper script to parse command line arguments"""
     parser = argparse.ArgumentParser(
         "Script to create a dataset in a csv format in order to \
-        use it with the dataloader when fine-tuning a model"
+        use it with the dataloader when fine-tuning a model",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
 
     parser.add_argument(

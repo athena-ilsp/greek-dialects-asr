@@ -64,7 +64,9 @@ class TextToSpeechEvaluation:
                 i for i in os.listdir(local_model_name) if i.startswith("checkpoint")
             ]
             if suffix:
-                local_model_name = os.path.join(local_model_name, suffix[0])
+                # if there are multiple, get the last checkpoint
+                local_model_name = os.path.join(local_model_name, suffix[-1])
+                print("Using checkpoint:", local_model_name)
         self.model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(self.device)
         # the tokenizer configs, on the other hand, are not inside the checkpoint
         self.processor = Wav2Vec2Processor.from_pretrained(model_name)
@@ -116,20 +118,19 @@ class TextToSpeechEvaluation:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Script to evaluate audio files using a transformer model"
+        description="Script to evaluate audio files using a transformer model",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
         "--audio_path",
         "-a",
         help="Path to audio files and their transcription",
-        type=str,
         required=True,
     )
     parser.add_argument(
         "--model",
         "-m",
         help="Name of the transformer model",
-        type=str,
         default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
     )
     parser.add_argument(

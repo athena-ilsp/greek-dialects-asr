@@ -25,3 +25,60 @@ For instance:
 ```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv```
 
 will output a csv file (pomak_web_voice_collection.csv) containing the pre-processed reference text and the physical path to the wav file.
+
+## Fine-tune a model
+
+To adapt a model on your own data, use the above generated csv dataset file and the fine_tune.py script:
+
+```python fine_tune.py -h```
+
+```
+usage: Script to fine-tune a wav2vec model [-h] [--pretrained-model PRETRAINED_MODEL] [--output-model OUTPUT_MODEL] [--vocab-json-file VOCAB_JSON_FILE] [--word-delimiter-token WORD_DELIMITER_TOKEN] [--dataset-name DATASET_NAME] [--cuda]
+
+optional arguments:
+  -h, --help            show this help message and exit
+  --pretrained-model PRETRAINED_MODEL
+                        The model that will be fine-tuned (default: classla/wav2vec2-large-slavic-parlaspeech-hr)
+  --output-model OUTPUT_MODEL
+                        The name of the resulting fine-tuned model (default: ./wav2vec2-pomak-demo)
+  --vocab-json-file VOCAB_JSON_FILE
+                        The name of the vocabulary output file. (default: vocab.json)
+  --word-delimiter-token WORD_DELIMITER_TOKEN
+                        The token separating words. You might want to use a pipe instead of a space to make it more visible (default: |)
+  --dataset-name DATASET_NAME
+                        The file name of the .csv dataset containing the normalized reference text and the audio file path (default: None)
+  --cuda                Whether to use the GPU (default: False)
+```
+
+For instance:
+
+```python fine-tune --dataset-name pomak_web_voice_collection.csv```
+
+If you want to train a different model, use the `--pretrained-model` flag:
+
+```python fine-tune --pretrained-model facebook/wav2vec2-large-xlsr-53 --dataset-name pomak_web_voice_collection.csv --output-model ./pomak-wav2vec2-large-xlsr-53```
+
+The default word delimiter token is the pipe. If you want to change it to a blank space, use this flag: ```---word-delimiter-token ' '```
+
+To make use of the GPUs, use the ```--cuda``` flag.
+
+
+## Align a .wav file to its reference text
+
+
+```
+python align.py -h
+
+usage: Align a reference file and a corresponding wav file [-h] [--model_name MODEL_NAME] [--seed SEED] [--cuda] [--sample_rate SAMPLE_RATE] [--wav WAV] [--ref REF]
+
+optional arguments:
+  -h, --help            show this help message and exit
+  --model_name MODEL_NAME
+                        A hugging face pre-trained model. Alternative model: classla/wav2vec2-xls-r-parlaspeech-hr
+  --seed SEED           A seed for torch randomizer
+  --cuda                Use the GPU when available
+  --sample_rate SAMPLE_RATE, -sr SAMPLE_RATE
+                        The wav audio file sample rate
+  --wav WAV             the audio file that will be aligned
+  --ref REF             The reference txt file with the transcription
+  ```

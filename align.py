@@ -8,11 +8,19 @@ from dataclasses import dataclass
 import librosa
 import matplotlib.pyplot as plt
 import torch
-from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+from transformers import (
+    Wav2Vec2ForCTC,
+    Wav2Vec2Processor,
+    Wav2Vec2CTCTokenizer,
+    Wav2Vec2FeatureExtractor,
+)
 
 from text_normalizer import normalize_txt
 
-parser = argparse.ArgumentParser("Align a reference file and a corresponding wav file")
+parser = argparse.ArgumentParser(
+    description="Align a reference file and a corresponding wav file",
+    formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+)
 parser.add_argument(
     "--model_name",
     type=str,
@@ -25,7 +33,13 @@ parser.add_argument(
     "--cuda", action="store_true", default=False, help="Use the GPU when available"
 )
 parser.add_argument(
-    "--sample_rate", "-sr", default=16000, help="The wav audio file sample rate"
+    "--sample-rate", "-sr", default=16000, help="The wav audio file sample rate"
+)
+parser.add_argument(
+    "--vocab-json-file",
+    default="./vocab-west-slavic.json",
+    type=str,
+    help="The vocab.json file of the model containing all characters",
 )
 parser.add_argument(
     "--wav",
@@ -43,46 +57,65 @@ parser.add_argument(
 args = parser.parse_args()
 
 
-# matplotlib.rcParams['figure.figsize'] = [16.0, 4.8]
+def load_dict_tokens(vocab_json_file, add_missing_characters=True):
+    """
+    Create or load a dict with the vocabulary tokens
+    """
+    with open(vocab_json_file, "r", encoding="utf-8") as jhandler:
+        vocab_dict = json.load(jhandler)
+
+    save_updates = False
+    if add_missing_characters:
+        for char in ["ǽ", "ņ", "ǘ"]:
+            if char not in vocab_dict:
+                save_updates = True
+                vocab_dict[char] = len(vocab_dict)
+
+    if save_updates:
+        with open(vocab_json_file, "w", encoding="utf-8") as jhandler:
+            jhandler.write(json.dumps(vocab_dict, indent=2))
+
+    return vocab_dict
+
+
+dictionary = load_dict_tokens(vocab_json_file=args.vocab_json_file)
+print(dictionary)
+
 torch.random.manual_seed(args.seed)
 device = torch.device(
     "cpu" if not (args.cuda and torch.cuda.is_available()) else "cuda:0"
 )
 
-# bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H
-# model = bundle.get_model().to(device)
-# labels = bundle.get_labels()
+model = Wav2Vec2ForCTC.from_pretrained(args.model_name).to(device)
+tokenizer = Wav2Vec2CTCTokenizer(
+    args.vocab_json_file,
+    unk_token="[UNK]",
+    pad_token="[PAD]",
+    word_delimiter_token="|",
+)
+feature_extractor = Wav2Vec2FeatureExtractor(
+    feature_size=1,
+    sampling_rate=16000,
+    padding_value=0.0,
+    do_normalize=True,
+    return_attention_mask=True,
+)
+processor = Wav2Vec2Processor.from_pretrained(
+    args.model_name, tokenizer=tokenizer, feature_extractor=feature_extractor
+)
 
 # load and normalize the reference file
 transcript = normalize_txt(args.ref)
-transcript = transcript.replace(" ", "|")
-
-
-def load_dict_tokens(add_missing_characters=False):
-    """
-    Create or load a dict with the vocabulary tokens
-    """
-    with open("vocab-west-slavic.json", "r", encoding="utf-8") as jhandler:
-        dictionary = json.load(jhandler)
-
-    if add_missing_characters:
-        for char in ["ǽ", "ņ", "ǘ"]:
-            if char not in dictionary:
-                dictionary[char] = len(dictionary)
-
-    return dictionary
-
-
-model = Wav2Vec2ForCTC.from_pretrained(args.model_name).to(device)
-# tokenizer = Wav2Vec2CTCTokenizer.from_pretrained("./", unk_token="[UNK]", pad_token="[PAD]", word_delimiter_token="|")
-# processor = Wav2Vec2Processor(feature_extractor=feature_extractor, tokenizer=tokenizer)
-processor = Wav2Vec2Processor.from_pretrained(args.model_name)
+# convert transcript string to tokens
+with processor.as_target_processor():
+    tokens = processor(transcript).input_ids
+print(tokens, transcript)
 
 with torch.inference_mode():
-    waveform, sampling_rate = librosa.load(args.wav, sr=16000)
+    waveform, _ = librosa.load(args.wav, sr=16000)
     # waveform, _ = torchaudio.load(args.wav)
     inputs = processor(
-        [waveform], sampling_rate=16_000, return_tensors="pt", padding=True
+        [waveform], sampling_rate=16000, return_tensors="pt", padding=True
     ).to(device)
     # inputs = processor(
     #    waveform[3:].to(device), sampling_rate=16_000, return_tensors="pt", padding=True
@@ -97,12 +130,6 @@ with torch.inference_mode():
 
 # FIXME: converted to tensor because it breaks later
 # waveform = torch.from_numpy(waveform)
-
-dictionary = load_dict_tokens()
-print(dictionary)
-print(transcript)
-tokens = [dictionary[c] for c in transcript]
-# print(list(zip(transcript, tokens)))
 
 plt.imshow(emission.T, aspect="auto")
 plt.colorbar()
@@ -371,10 +398,14 @@ def display_segment(i):
     A trick to embed the resulting audio to the generated file.
     `IPython.display.Audio` has to be the last call in a cell,
     and there should be only one call par cell."""
-    ratio = 1  # FIXME:waveform is 0.0 and it breaks!  waveform.size(1) / (trellis.size(0) - 1)
+    try:
+        ratio = waveform.size(1) / (trellis.size(0) - 1)
+    except Exception as err:
+        print(err, waveform, trellis)
+        ratio = 1  # FIXME:waveform is 0.0 and it breaks!  waveform.size(1) / (trellis.size(0) - 1)
     # print(waveform)
     # print(type(waveform))
-    # ratio = waveform.size(1) / (trellis.size(0) - 1)
+
     word = word_segments[i]
     x0 = int(ratio * word.start)
     x1 = int(ratio * word.end)
