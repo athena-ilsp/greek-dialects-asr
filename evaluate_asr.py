@@ -122,7 +122,7 @@ if __name__ == "__main__":
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "--audio_path",
+        "--audio-path",
         "-a",
         help="Path to audio files and their transcription",
         required=True,
@@ -137,7 +137,7 @@ if __name__ == "__main__":
         "--cuda", help="Whether to use the GPU", default=False, action="store_true",
     )
     parser.add_argument(
-        "--results_fname",
+        "--results-fname",
         help="Name of csv file in which the evaluation results will be stored",
         default="results.csv",
     )

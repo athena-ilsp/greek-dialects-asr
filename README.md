@@ -63,7 +63,7 @@ The default word delimiter token is the pipe. If you want to change it to a blan
 To make use of the GPUs, use the ```--cuda``` flag.
 
 
-## Align a .wav file to its reference text
+## Align a single .wav file to its reference text
 
 
 ```
@@ -82,3 +82,26 @@ optional arguments:
   --wav WAV             the audio file that will be aligned
   --ref REF             The reference txt file with the transcription
   ```
+
+## Evaluate an ASR
+
+You can use the following script to transcribe and evaluate a wav2vec model on a path containing audio files and their transcription.
+
+```
+python evaluate_asr.py -h
+
+usage: evaluate_asr.py [-h] --audio_path AUDIO_PATH [--model MODEL] [--cuda] [--results_fname RESULTS_FNAME]
+
+Script to evaluate audio files using a transformer model
+
+optional arguments:
+  -h, --help            show this help message and exit
+  --audio_path AUDIO_PATH, -a AUDIO_PATH
+                        Path to audio files and their transcription (default: None)
+  --model MODEL, -m MODEL
+                        Name of the transformer model (default: comodoro/wav2vec2-xls-r-300m-west-slavic-cv8)
+  --cuda                Whether to use the GPU (default: False)
+  --results_fname RESULTS_FNAME
+                        Name of csv file in which the evaluation results will be stored (default: results.csv)
+```
+
