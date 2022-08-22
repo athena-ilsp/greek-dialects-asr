@@ -3,6 +3,7 @@ Script to align wav and text files
 """
 import argparse
 import json
+import os
 from dataclasses import dataclass
 
 import librosa
@@ -86,7 +87,14 @@ device = torch.device(
     "cpu" if not (args.cuda and torch.cuda.is_available()) else "cuda:0"
 )
 
-model = Wav2Vec2ForCTC.from_pretrained(args.model_name).to(device)
+local_model_name = args.model_name
+if os.path.isdir(local_model_name):
+    suffix = [i for i in os.listdir(local_model_name) if i.startswith("checkpoint")]
+    if suffix:
+        # if there are multiple, get the last checkpoint
+        local_model_name = os.path.join(local_model_name, suffix[-1])
+        print("Using checkpoint:", local_model_name)
+model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(device)
 tokenizer = Wav2Vec2CTCTokenizer(
     args.vocab_json_file,
     unk_token="[UNK]",
@@ -402,7 +410,11 @@ def display_segment(i):
         ratio = waveform.size(1) / (trellis.size(0) - 1)
     except Exception as err:
         print(err, waveform, trellis)
-        ratio = 1  # FIXME:waveform is 0.0 and it breaks!  waveform.size(1) / (trellis.size(0) - 1)
+        try:
+            ratio = waveform / (trellis.size(0) - 1)
+            print(ratio, type(ratio))
+        except Exception as exc:
+            ratio = 1  # FIXME:waveform is 0.0 and it breaks!  waveform.size(1) / (trellis.size(0) - 1)
     # print(waveform)
     # print(type(waveform))
 
