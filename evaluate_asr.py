@@ -65,7 +65,7 @@ class TextToSpeechEvaluation:
             ]
             if suffix:
                 # if there are multiple, get the last checkpoint
-                local_model_name = os.path.join(local_model_name, suffix[-1])
+                local_model_name = os.path.join(local_model_name, sorted(suffix)[-1])
                 print("Using checkpoint:", local_model_name)
         self.model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(self.device)
         # the tokenizer configs, on the other hand, are not inside the checkpoint
@@ -85,7 +85,7 @@ class TextToSpeechEvaluation:
             ).logits
 
         predicted_ids = torch.argmax(logits, dim=-1)
-        return self.processor.batch_decode(predicted_ids), inputs.input_values
+        return self.processor.batch_decode(predicted_ids)
 
     def evaluate_dir(self, audio_dir, results_filename):
         """
@@ -102,8 +102,7 @@ class TextToSpeechEvaluation:
             if os.path.isfile(reference_fname):
                 audio_files.append(audio_fname)
                 speech_array, _ = librosa.load(audio_fname, sr=16000)
-                current_transcript, _ = self.transcribe(speech_array)
-                transcriptions += current_transcript
+                transcriptions += self.transcribe(speech_array)
 
                 # normalize the reference file
                 references.append(normalize_txt(reference_fname))
@@ -134,7 +133,7 @@ if __name__ == "__main__":
         default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
     )
     parser.add_argument(
-        "--cuda", help="Whether to use the GPU", default=False, action="store_true",
+        "--no-cuda", help="Whether to use the CPU only", default=False, action="store_true",
     )
     parser.add_argument(
         "--results-fname",
@@ -150,7 +149,7 @@ if __name__ == "__main__":
     # 4. facebook/wav2vec2-base-960h: generic wav2vec model (terrible for pomak)
     args = parser.parse_args()
 
-    asr_eval = TextToSpeechEvaluation(model_name=args.model, use_cuda=args.cuda)
+    asr_eval = TextToSpeechEvaluation(model_name=args.model, use_cuda=not args.no_cuda)
     asr_eval.evaluate_dir(
         audio_dir=args.audio_path, results_filename=args.results_fname,
     )

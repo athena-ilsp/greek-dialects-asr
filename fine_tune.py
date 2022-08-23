@@ -64,8 +64,11 @@ class Wav2VecFineTuner:
         self.processor.save_pretrained(os.path.basename(output_model_name))
 
         self.device = torch.device(
-            "cpu" if not (args.cuda and torch.cuda.is_available()) else "cuda:0"
+            "cpu" if (args.no_cuda or not torch.cuda.is_available()) else "cuda:0"
         )
+        if self.device != "cpu":
+            # empty cache memory, I've encountered GPU mem issues due to fragmentation
+            torch.cuda.empty_cache()
 
         # FIXME: might need to adapt some hyperparams, esp. dropout values. Current values
         # (dropout rate, layer dropout, learning rate) are based on https://arxiv.org/abs/1904.08779
@@ -108,13 +111,8 @@ class Wav2VecFineTuner:
             no_cuda=no_cuda,  # added
         )
 
-    def prepare_dataset(self, batch, word_delimiter_token, sampling_rate=16000):
+    def prepare_dataset(self, batch, sampling_rate=16000):
         """prepares the input values and labels for training"""
-
-        # if word_delimiter_token != " ":
-        #    # further pre-process the reference to replace space with the correct word delimiter
-        #    batch["sentence"] = batch["sentence"].replace(" ", word_delimiter_token)
-
         # At first I loaded the wav file in a numpy array in the dataset.
         # However, we still need to load it because it's stored as a string in the csv file
         # batch['array'] = np.frombuffer(f"{batch['array']}".encode(), dtype=np.float16)
@@ -195,7 +193,7 @@ def parse_arguments():
             normalized reference text and the audio file path",
     )
     parser.add_argument(
-        "--cuda", help="Whether to use the GPU", default=False, action="store_true",
+        "--no-cuda", help="Whether to use the CPU only", default=False, action="store_true",
     )
 
     return parser.parse_args()
@@ -316,7 +314,7 @@ if __name__ == "__main__":
         word_delimiter_token=args.word_delimiter_token,
         pretrained_model=args.pretrained_model,
         output_model_name=args.output_model,
-        no_cuda=not args.cuda,
+        no_cuda=args.no_cuda,
     )
 
     # the following pre-processing is using multi-processing but is non-batched.
@@ -324,12 +322,10 @@ if __name__ == "__main__":
     # the wav files in batches and add batched=True, batch_size=16 arguments to map()
     num_cpu = psutil.cpu_count() - 2  # use all but 2 CPUs (it's a fast process)
     training_dataset = training_dataset.map(
-        lambda x: ft_trainer.prepare_dataset(x, args.word_delimiter_token),
-        num_proc=num_cpu,
+        ft_trainer.prepare_dataset#, num_proc=num_cpu,
     )
     test_dataset = test_dataset.map(
-        lambda x: ft_trainer.prepare_dataset(x, args.word_delimiter_token),
-        num_proc=num_cpu,
+        ft_trainer.prepare_dataset#, num_proc=num_cpu,
     )
 
     # remove redundant columns

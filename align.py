@@ -72,28 +72,33 @@ def parse_arguments():
     parser.add_argument(
         "--word-delimiter", default=" ", help="The word delimiter token.",
     )
+    parser.add_argument(
+        "--output_dir",
+        default="aligned_segments",
+        help="The output dir containing all word segments",
+    )
     return parser.parse_args()
 
 
-def load_dict_tokens(vocab_json_file, add_missing_characters=False):
-    """
+"""def load_dict_tokens(vocab_json_file, add_missing_characters=False, save_updates=False):
+    ""
     Create or load a dict with the vocabulary tokens
-    """
+    ""
     with open(vocab_json_file, "r", encoding="utf-8") as jhandler:
         vocab_dict = json.load(jhandler)
 
-    save_updates = False
+    updates_ocurred = False
     if add_missing_characters:
         for char in ["ǽ", "ņ", "ǘ"]:
             if char not in vocab_dict:
-                save_updates = True
+                updates_ocurred = True
                 vocab_dict[char] = len(vocab_dict)
 
-    if save_updates:
+    if save_updates and updates_ocurred:
         with open(vocab_json_file, "w", encoding="utf-8") as jhandler:
             jhandler.write(json.dumps(vocab_dict, indent=2))
 
-    return vocab_dict
+    return vocab_dict"""
 
 
 def get_trellis(emission, tokens, blank_id=0):
@@ -332,11 +337,51 @@ def display_segment(i, output_folder, sample_rate=16000):
     return IPython.display.Audio(segment.numpy(), rate=sample_rate)
 
 
+def transcribe(processor, model, device, waveform):
+    """transcribe an audio array"""
+    inputs = processor(
+        waveform[0, :], sampling_rate=16_000, return_tensors="pt", padding=True
+    ).to(device)
+    with torch.no_grad():
+        logits = model(
+            inputs.input_values,
+            attention_mask=inputs.attention_mask
+            if "attention_mask" in inputs
+            else None,
+        ).logits
+
+    predicted_ids = torch.argmax(logits, dim=-1)
+    return processor.batch_decode(predicted_ids)
+
+
+def get_emissions(processor, model, device, waveform):
+    """transcribe an audio array"""
+    """ simple way:
+        with torch.inference_mode():
+            emissions = model(waveform.to(device))
+            emissions = torch.log_softmax(emissions.logits, dim=-1)
+        return emissions[0].cpu().detach()
+    """
+    inputs = processor(
+        waveform[0, :], sampling_rate=16_000, return_tensors="pt", padding=True
+    ).to(device)
+    with torch.inference_mode():
+        emissions = model(waveform.to(device))
+        logits = model(
+            inputs.input_values,
+            attention_mask=inputs.attention_mask
+            if "attention_mask" in inputs
+            else None,
+        ).logits
+        emissions = torch.log_softmax(logits, dim=-1)  # or argmax
+    return emissions[0].cpu().detach()
+
+
 if __name__ == "__main__":
     args = parse_arguments()
 
-    dictionary = load_dict_tokens(vocab_json_file=args.vocab_json_file)
-    print(dictionary)
+    # dictionary = load_dict_tokens(vocab_json_file=args.vocab_json_file)
+    # print(dictionary)
 
     torch.random.manual_seed(args.seed)
     device = torch.device(
@@ -360,38 +405,38 @@ if __name__ == "__main__":
         tokens = processor(transcript).input_ids
     print(tokens, transcript)
 
-    with torch.inference_mode():
-        waveform, _ = torchaudio.load(args.wav)
-        logits = model(waveform.to(device)).logits
-        emissions = torch.log_softmax(logits, dim=-1)
-    emission = emissions[0].cpu().detach()
-    print(emission)
-
-    if False:
-        ### DEL
+    # load wav file
+    waveform, _ = torchaudio.load(args.wav)
+    # print(transcribe(processor, model, device, waveform.squeeze()))
+    emission = get_emissions(processor, model, device, waveform.squeeze())
+    predicted_transcript = processor.batch_decode(emission)
+    print(predicted_transcript, "PREDICTED")
+    # print(type(emission), emission.size())
+    
+    test_working_example = True
+    if test_working_example:
         SPEECH_FILE = torchaudio.utils.download_asset(
             "tutorial-assets/Lab41-SRI-VOiCES-src-sp0307-ch127535-sg0042.wav"
         )
+        SPEECH_FILE = '/home/ctsoukala/vosk-server/websocket/test16k.wav'
         bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H
         model = bundle.get_model().to(device)
-        print(bundle.sample_rate)
         labels = bundle.get_labels()
         with torch.inference_mode():
-            waveform, ssr = torchaudio.load(SPEECH_FILE)
-            print(ssr)
+            waveform, _ = torchaudio.load(SPEECH_FILE)
             emissions, _ = model(waveform.to(device))
             emissions = torch.log_softmax(emissions, dim=-1)
         emission = emissions[0].cpu().detach()
 
-        transcript = "I HAD THAT CURIOSITY BESIDE ME AT THIS MOMENT"
+        print(type(emission), emission.size())
+        transcript = "one zero zero zero one nine oh two one oh zero one eight zero three".upper()
         print(labels)
         dictionary = {c: i for i, c in enumerate(labels)}
-        print(dictionary)
+        # replace pipe with space
         dictionary[" "] = dictionary["|"]
         del dictionary["|"]
         tokens = [dictionary[c] for c in transcript]
         print(list(zip(transcript, tokens)))
-        ### END DEL
 
     plt.imshow(emission.T, aspect="auto")
     plt.colorbar()
@@ -401,7 +446,6 @@ if __name__ == "__main__":
     plt.autoscale()
     plt.show()
 
-    print(tokens)
     trellis = get_trellis(emission, tokens)
 
     # visualize the path. This should show a trace of high prob. crossing the matrix
@@ -432,8 +476,7 @@ if __name__ == "__main__":
 
     plot_alignments(trellis, segments, word_segments, waveform[0], args.word_delimiter)
 
-    output_dir = "aligned_segments"
-    os.makedirs(output_dir, exist_ok=True)
+    os.makedirs(args.output_dir, exist_ok=True)
     # Generate the audio for each segment
     for i in range(transcript.count(args.word_delimiter) + 1):
-        display_segment(i, output_folder=output_dir)
+        display_segment(i, output_folder=args.output_dir)
