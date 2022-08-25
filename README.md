@@ -9,15 +9,24 @@ Given a path that contains the audio files (.wav or .mp3) and the corresponding 
 ```python create_dataset.py -h```
 
 ```
-usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model
-       [-h] --corpus-dir CORPUS_DIR [--dataset-name DATASET_NAME]
+usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model [-h] 
+--corpus-dir CORPUS_DIR
+[--dataset-name DATASET_NAME]
+[--split-training-fraction SPLIT_TRAINING_FRACTION]
+[--seed SEED]
 
 optional arguments:
   -h, --help            show this help message and exit
   --corpus-dir CORPUS_DIR
                         A path to the corpus containing the audio files (*.wav) and the respective reference files (*.txt). E.g., /data/scratch/filotis/studio/ on asimov
+                        (default: None)
   --dataset-name DATASET_NAME
-                        The csv name of the output dataset
+                        The csv name of the output dataset. If used together with --split-training-fraction, the prefix 'test' and 'training' will be added to the name.
+                        (default: pomak_dataset.csv)
+  --split-training-fraction SPLIT_TRAINING_FRACTION
+                        To split the dataset into training and test datasets, choose a fraction for the training set split. If you don't want to split the dataset at all,
+                        leave the default '1.0' for the training fraction. (default: 1.0)
+  --seed SEED           This is used for reproducability together with the training fraction when splitting into training and test sets (default: 42)
 ```
 
 For instance:
@@ -96,12 +105,23 @@ Script to evaluate audio files using a transformer model
 
 optional arguments:
   -h, --help            show this help message and exit
-  --audio_path AUDIO_PATH, -a AUDIO_PATH
+  --audio-path AUDIO_PATH, -a AUDIO_PATH
                         Path to audio files and their transcription (default: None)
   --model MODEL, -m MODEL
                         Name of the transformer model (default: comodoro/wav2vec2-xls-r-300m-west-slavic-cv8)
   --cuda                Whether to use the GPU (default: False)
-  --results_fname RESULTS_FNAME
+  --results-fname RESULTS_FNAME
                         Name of csv file in which the evaluation results will be stored (default: results.csv)
 ```
 
+For instance: 
+
+```
+python evaluate_asr.py --audio-path /data/scratch/filotis/web_voice_collection/ --results-fname wav2vec_xlsr_web_recordings.csv --cuda
+```
+
+will generate a .csv file (`wav2vec_xlsr_web_recordings.csv`) in the following format:
+
+```csv
+
+```

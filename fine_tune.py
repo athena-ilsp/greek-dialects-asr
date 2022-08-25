@@ -8,9 +8,14 @@ import os
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Union
 
+if "CUDA_VISIBLE_DEVICES" not in os.environ:
+    # it's important that this is set BEFORE pytorch/transformers are imported
+
+    print("Setting CUDA device to 0")
+    os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+
 import librosa
 import numpy as np
-import psutil
 import torch
 from datasets import load_dataset
 from jiwer import cer, wer
@@ -63,8 +68,9 @@ class Wav2VecFineTuner:
         )
         self.processor.save_pretrained(os.path.basename(output_model_name))
 
+        # in case of cuda, do not set the specific device here; use CUDA_VISIBLE_DEVICES instead
         self.device = torch.device(
-            "cpu" if (args.no_cuda or not torch.cuda.is_available()) else "cuda:0"
+            "cpu" if (args.no_cuda or not torch.cuda.is_available()) else "cuda"
         )
         if self.device != "cpu":
             # empty cache memory, I've encountered GPU mem issues due to fragmentation
@@ -94,17 +100,17 @@ class Wav2VecFineTuner:
         self.training_args = TrainingArguments(
             output_dir=args.output_model,
             group_by_length=True,
-            per_device_train_batch_size=16,
-            per_device_eval_batch_size=16,
-            gradient_accumulation_steps=1,  # was: 2
+            per_device_train_batch_size=2,  # 16
+            per_device_eval_batch_size=2,
+            gradient_accumulation_steps=4,  # was: 2
             gradient_checkpointing=True,  # to save GPU mem
-            eval_accumulation_steps=1,
-            evaluation_strategy="epoch",  # or steps
+            eval_accumulation_steps=4,
+            evaluation_strategy="steps",  # or steps
             save_steps=100,
             eval_steps=100,
             num_train_epochs=100,  # was: 30
-            fp16=not no_cuda,  # can only use with CUDA
-            logging_steps=100,  # was: 10
+            fp16=False,  # set to False to save mem # not no_cuda,  # can only use with CUDA
+            logging_steps=200,  # was: 10
             learning_rate=1e-3,  # was: 3e-4,
             warmup_steps=500,
             save_total_limit=2,
@@ -188,12 +194,21 @@ def parse_arguments():
             a space to make it more visible",
     )
     parser.add_argument(
-        "--dataset-name",
-        help="The file name of the .csv dataset containing the \
+        "--training-dataset-name",
+        help="The file name of the .csv training dataset containing the \
+            normalized reference text and the audio file path",
+        required=True,
+    )
+    parser.add_argument(
+        "--test-dataset-name",
+        help="(Optional) The file name of the .csv test dataset containing the \
             normalized reference text and the audio file path",
     )
     parser.add_argument(
-        "--no-cuda", help="Whether to use the CPU only", default=False, action="store_true",
+        "--no-cuda",
+        help="Whether to use the CPU only",
+        default=False,
+        action="store_true",
     )
 
     return parser.parse_args()
@@ -299,8 +314,12 @@ class DataCollatorCTCWithPadding:
 if __name__ == "__main__":
     args = parse_arguments()
 
-    training_dataset = load_dataset("csv", data_files=args.dataset_name, split="train")
-    test_dataset = training_dataset  # or load test split if available
+    # load training and test datasets
+    data_files = {"train": args.training_dataset_name, "test": args.test_dataset_name}
+    dataset = load_dataset("csv", data_files=data_files)
+
+    training_dataset = dataset["train"]
+    test_dataset = dataset["test"]
 
     # create the vocab.json file
     create_vocab_dict(
@@ -320,13 +339,8 @@ if __name__ == "__main__":
     # the following pre-processing is using multi-processing but is non-batched.
     # To use batched, change prepare_dataset() to load
     # the wav files in batches and add batched=True, batch_size=16 arguments to map()
-    num_cpu = psutil.cpu_count() - 2  # use all but 2 CPUs (it's a fast process)
-    training_dataset = training_dataset.map(
-        ft_trainer.prepare_dataset#, num_proc=num_cpu,
-    )
-    test_dataset = test_dataset.map(
-        ft_trainer.prepare_dataset#, num_proc=num_cpu,
-    )
+    training_dataset = training_dataset.map(ft_trainer.prepare_dataset)
+    test_dataset = test_dataset.map(ft_trainer.prepare_dataset)
 
     # remove redundant columns
     training_dataset = training_dataset.remove_columns(["array", "path", "sentence"])

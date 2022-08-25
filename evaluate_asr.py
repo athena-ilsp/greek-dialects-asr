@@ -7,6 +7,9 @@ import csv
 import os
 from pathlib import Path
 
+# it's important that this is imported BEFORE pytorch
+# os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+
 import librosa
 import torch
 from jiwer import cer, wer
@@ -74,7 +77,7 @@ class TextToSpeechEvaluation:
     def transcribe(self, speech_array):
         """transcribe an audio array"""
         inputs = self.processor(
-            [speech_array], sampling_rate=16_000, return_tensors="pt", padding=True
+            [speech_array], sampling_rate=16_000, return_tensors="pt"  # , padding=True
         ).to(self.device)
         with torch.no_grad():
             logits = self.model(
@@ -133,7 +136,10 @@ if __name__ == "__main__":
         default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
     )
     parser.add_argument(
-        "--no-cuda", help="Whether to use the CPU only", default=False, action="store_true",
+        "--no-cuda",
+        help="Whether to use the CPU only",
+        default=False,
+        action="store_true",
     )
     parser.add_argument(
         "--results-fname",

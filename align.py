@@ -13,7 +13,6 @@ In this example, we use torchaudio's Wav2Vec2 model for
 acoustic feature extraction.
 """
 import argparse
-import json
 import os
 from dataclasses import dataclass
 
@@ -21,10 +20,7 @@ import IPython
 import matplotlib.pyplot as plt
 import torch
 import torchaudio
-from transformers import (
-    Wav2Vec2ForCTC,
-    Wav2Vec2Processor,
-)
+from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
 from text_normalizer import normalize_txt
 
@@ -46,16 +42,13 @@ def parse_arguments():
         "--seed", type=int, default=0, help="A seed for torch randomizer"
     )
     parser.add_argument(
-        "--cuda", action="store_true", default=False, help="Use the GPU when available"
+        "--no-cuda",
+        action="store_true",
+        default=False,
+        help="Use this flag to run on CPUs only, even if a GPU is available",
     )
     parser.add_argument(
         "--sample-rate", "-sr", default=16000, help="The wav audio file sample rate"
-    )
-    parser.add_argument(
-        "--vocab-json-file",
-        default="./vocab-west-slavic.json",
-        type=str,
-        help="The vocab.json file of the model containing all characters",
     )
     parser.add_argument(
         "--wav",
@@ -78,27 +71,6 @@ def parse_arguments():
         help="The output dir containing all word segments",
     )
     return parser.parse_args()
-
-
-"""def load_dict_tokens(vocab_json_file, add_missing_characters=False, save_updates=False):
-    ""
-    Create or load a dict with the vocabulary tokens
-    ""
-    with open(vocab_json_file, "r", encoding="utf-8") as jhandler:
-        vocab_dict = json.load(jhandler)
-
-    updates_ocurred = False
-    if add_missing_characters:
-        for char in ["ǽ", "ņ", "ǘ"]:
-            if char not in vocab_dict:
-                updates_ocurred = True
-                vocab_dict[char] = len(vocab_dict)
-
-    if save_updates and updates_ocurred:
-        with open(vocab_json_file, "w", encoding="utf-8") as jhandler:
-            jhandler.write(json.dumps(vocab_dict, indent=2))
-
-    return vocab_dict"""
 
 
 def get_trellis(emission, tokens, blank_id=0):
@@ -380,20 +352,17 @@ def get_emissions(processor, model, device, waveform):
 if __name__ == "__main__":
     args = parse_arguments()
 
-    # dictionary = load_dict_tokens(vocab_json_file=args.vocab_json_file)
-    # print(dictionary)
-
-    torch.random.manual_seed(args.seed)
+    torch.random.manual_seed(args.seed)  # is this used somewhere?
     device = torch.device(
-        "cpu" if not (args.cuda and torch.cuda.is_available()) else "cuda:0"
+        "cpu" if (args.no_cuda or not torch.cuda.is_available()) else "cuda"
     )
 
     local_model_name = args.model_name
     if os.path.isdir(local_model_name):
         suffix = [i for i in os.listdir(local_model_name) if i.startswith("checkpoint")]
         if suffix:
-            # if there are multiple, get the last checkpoint
-            local_model_name = os.path.join(local_model_name, suffix[-1])
+            # if there are multiple, get the last checkpoint (sorted by name/num)
+            local_model_name = os.path.join(local_model_name, sorted(suffix)[-1])
             print("Using checkpoint:", local_model_name)
     model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(device)
     processor = Wav2Vec2Processor.from_pretrained(args.model_name)
@@ -412,13 +381,13 @@ if __name__ == "__main__":
     predicted_transcript = processor.batch_decode(emission)
     print(predicted_transcript, "PREDICTED")
     # print(type(emission), emission.size())
-    
-    test_working_example = True
+
+    test_working_example = False
     if test_working_example:
         SPEECH_FILE = torchaudio.utils.download_asset(
             "tutorial-assets/Lab41-SRI-VOiCES-src-sp0307-ch127535-sg0042.wav"
         )
-        SPEECH_FILE = '/home/ctsoukala/vosk-server/websocket/test16k.wav'
+        SPEECH_FILE = "/home/ctsoukala/vosk-server/websocket/test16k.wav"
         bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H
         model = bundle.get_model().to(device)
         labels = bundle.get_labels()

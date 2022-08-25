@@ -8,7 +8,7 @@ import pandas as pd
 from text_normalizer import normalize_txt
 
 
-def create_dataset_csv(corpus_path, dataset_name):
+def create_dataset_csv(corpus_path, dataset_name, split_training_fraction, seed=42):
     """Create a csv containing the normalized reference and the speech arrays.
     @corpus_path: the path containing wav/mp3 files and their reference txt files
     @dataset_name: the output csv dataset name"""
@@ -24,7 +24,16 @@ def create_dataset_csv(corpus_path, dataset_name):
             paths.append(audio_fname)
     dataset = pd.DataFrame({"sentence": normalized_ref, "path": paths})
     # write to csv without an index column
-    dataset.to_csv(dataset_name, index=False)
+
+    if split_training_fraction < 1.0:
+        training_set = dataset.sample(frac=split_training_fraction, random_state=seed)
+        # Creating dataframe with rest of the values
+        test_set = dataset.drop(training_set.index)
+
+        training_set.to_csv(f"training_{dataset_name}", index=False)
+        test_set.to_csv(f"test_{dataset_name}", index=False)
+    else:  # no splitting into training/test
+        dataset.to_csv(dataset_name, index=False)
 
 
 def parse_arguments():
@@ -45,7 +54,23 @@ def parse_arguments():
     parser.add_argument(
         "--dataset-name",
         default="pomak_dataset.csv",
-        help="The csv name of the output dataset",
+        help="The csv name of the output dataset. If used together with --split-training-fraction, \
+            the prefix 'test' and 'training' will be added to the name.",
+    )
+    parser.add_argument(
+        "--split-training-fraction",
+        default=1.0,
+        type=float,
+        help="To split the dataset into training and test datasets, choose a fraction for the \
+            training set split. If you don't want to split the dataset at all, leave the \
+                default '1.0' for the training fraction.",
+    )
+    parser.add_argument(
+        "--seed",
+        default=42,
+        type=int,
+        help="This is used for reproducability together with the training \
+            fraction when splitting into training and test sets",
     )
     return parser.parse_args()
 
@@ -54,4 +79,9 @@ if __name__ == "__main__":
     args = parse_arguments()
 
     # create a csv file with the normalized reference sentence(s) and the wav file path
-    create_dataset_csv(corpus_path=args.corpus_dir, dataset_name=args.dataset_name)
+    create_dataset_csv(
+        corpus_path=args.corpus_dir,
+        dataset_name=args.dataset_name,
+        split_training_fraction=args.split_training_fraction,
+        seed=args.seed,
+    )

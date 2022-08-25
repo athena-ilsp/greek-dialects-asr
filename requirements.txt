@@ -6,4 +6,3 @@ numba==0.55.2
 numpy==1.22.4
 torchaudio==0.12.0+cpu
 datasets==2.4.0
-psutil==5.9.1
