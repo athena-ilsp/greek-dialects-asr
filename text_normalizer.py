@@ -1,5 +1,5 @@
 """
-Text normalization for Pomak (see: normalize_string())
+Text normalization for Pomak
 """
 
 import argparse
@@ -94,8 +94,6 @@ def normalize_string(txt_str, replace_characters=True):
     - striping trailing white space
     @txt_str: a text string
     """
-    # print("\nOriginal:\n",txt_str)
-
     # Find and replace all dates
     new_txt = date2words(txt_str)
 
@@ -103,7 +101,7 @@ def normalize_string(txt_str, replace_characters=True):
     new_txt = re.sub(r"\d+", replace_num, new_txt)
 
     # Ignore special characters
-    chars_to_ignore = "[\,\?\.\!\-\;\:\/\"\“\„\%\”\�\–'\`\«\»\(\)\—\’\…\³'̌\•]"
+    chars_to_ignore = "[\[\,\?\.\!\-\;\:\/\"\“\„\%\”\�\–'\`\«\»\(\)\—\’\…\³'̌\•\]]"
     new_txt = re.sub(chars_to_ignore, " ", new_txt)
 
     if replace_characters:
@@ -117,13 +115,6 @@ def normalize_string(txt_str, replace_characters=True):
     new_txt = re.sub(" +", " ", new_txt)
 
     return new_txt
-
-
-def test_paths(t_path="/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt"):
-    """
-    Test a specific file (e.g., R_02_9G75fk or R_11_xoVY9q)
-    """
-    print(normalize_txt(t_path))
 
 
 if __name__ == "__main__":
