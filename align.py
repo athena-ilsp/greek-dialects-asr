@@ -13,8 +13,15 @@ In this example, we use torchaudio's Wav2Vec2 model for
 acoustic feature extraction.
 """
 import argparse
+import csv
 import os
 from dataclasses import dataclass
+
+if "CUDA_VISIBLE_DEVICES" not in os.environ:
+    # it's important that this is set BEFORE pytorch/transformers are imported
+
+    print("Setting CUDA device to 0")
+    os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 
 import IPython
 import matplotlib.pyplot as plt
@@ -63,7 +70,9 @@ def parse_arguments():
         help="The reference txt file with the transcription",
     )
     parser.add_argument(
-        "--word-delimiter", default=" ", help="The word delimiter token.",
+        "--word-delimiter-reference",
+        default=" ",
+        help="The word delimiter token of the reference text.",
     )
     parser.add_argument(
         "--output_dir",
@@ -291,22 +300,21 @@ def plot_alignments(
     plt.show()
 
 
-def display_segment(i, output_folder, sample_rate=16000):
+def get_segment(word, output_folder, sample_rate=16000):
     """Display the aligned segment.
     A trick to embed the resulting audio to the generated file.
     `IPython.display.Audio` has to be the last call in a cell,
     and there should be only one call par cell."""
     ratio = waveform.size(1) / (trellis.size(0) - 1)
-    word = word_segments[i]
     x0 = int(ratio * word.start)
     x1 = int(ratio * word.end)
     filename = os.path.join(output_folder, f"{i}_{word.label}.wav")
-    print(
-        f"{word.label} ({word.score:.2f}): {x0 / sample_rate:.3f} - {x1 / sample_rate:.3f} sec"
-    )
+    onset = round(x0 / sample_rate, 3)
+    offset = round(x1 / sample_rate, 3)
+    print(f"{word.label} ({word.score:.2f}): {onset} - {offset} sec")
     segment = waveform[:, x0:x1]
     torchaudio.save(filename, segment, sample_rate)
-    return IPython.display.Audio(segment.numpy(), rate=sample_rate)
+    return (onset, offset, word.label)
 
 
 def transcribe(processor, model, device, waveform):
@@ -327,26 +335,18 @@ def transcribe(processor, model, device, waveform):
 
 
 def get_emissions(processor, model, device, waveform):
-    """transcribe an audio array"""
-    """ simple way:
-        with torch.inference_mode():
-            emissions = model(waveform.to(device))
-            emissions = torch.log_softmax(emissions.logits, dim=-1)
-        return emissions[0].cpu().detach()
-    """
+    """get the emissions"""
     inputs = processor(
         waveform[0, :], sampling_rate=16_000, return_tensors="pt", padding=True
     ).to(device)
     with torch.inference_mode():
-        emissions = model(waveform.to(device))
         logits = model(
             inputs.input_values,
             attention_mask=inputs.attention_mask
             if "attention_mask" in inputs
             else None,
         ).logits
-        emissions = torch.log_softmax(logits, dim=-1)  # or argmax
-    return emissions[0].cpu().detach()
+    return logits[0].cpu().detach()
 
 
 if __name__ == "__main__":
@@ -368,26 +368,22 @@ if __name__ == "__main__":
     processor = Wav2Vec2Processor.from_pretrained(args.model_name)
 
     # load and normalize the reference file
-    transcript = normalize_txt(args.ref)
+    transcript = normalize_txt(args.ref, do_lowercase=False)
     # convert transcript string to tokens
     with processor.as_target_processor():
         tokens = processor(transcript).input_ids
-    print(tokens, transcript)
 
     # load wav file
     waveform, _ = torchaudio.load(args.wav)
-    print(transcribe(processor, model, device, waveform.squeeze()))
     emission = get_emissions(processor, model, device, waveform.squeeze())
+
     predicted_transcript = processor.batch_decode(emission)
-    print(predicted_transcript, "PREDICTED")
-    # print(type(emission), emission.size())
 
     test_working_example = False
     if test_working_example:
         SPEECH_FILE = torchaudio.utils.download_asset(
             "tutorial-assets/Lab41-SRI-VOiCES-src-sp0307-ch127535-sg0042.wav"
         )
-        SPEECH_FILE = "/home/ctsoukala/vosk-server/websocket/test16k.wav"
         bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H
         model = bundle.get_model().to(device)
         labels = bundle.get_labels()
@@ -397,15 +393,12 @@ if __name__ == "__main__":
             emissions = torch.log_softmax(emissions, dim=-1)
         emission = emissions[0].cpu().detach()
 
-        print(type(emission), emission.size())
         transcript = "one zero zero zero one nine oh two one oh zero one eight zero three".upper()
-        print(labels)
         dictionary = {c: i for i, c in enumerate(labels)}
         # replace pipe with space
         dictionary[" "] = dictionary["|"]
         del dictionary["|"]
         tokens = [dictionary[c] for c in transcript]
-        print(list(zip(transcript, tokens)))
 
     plt.imshow(emission.T, aspect="auto")
     plt.colorbar()
@@ -423,29 +416,51 @@ if __name__ == "__main__":
     plt.colorbar()
     plt.show()
 
+    DEBUG = False
     # traverse the trellis following the elements with high probability (backtrack)
     path = backtrack(trellis, emission, tokens)
-    for p in path:
-        print(p)
+    if DEBUG:
+        for p in path:
+            print(p)
 
     plot_trellis_with_path(trellis, path)
 
     # Merge the labels
     segments = merge_repeats(path)
-    for seg in segments:
-        print(seg)
+    if DEBUG:
+        for seg in segments:
+            print(seg)
 
     plot_trellis_with_segments(
-        trellis, segments, transcript, word_delimiter=args.word_delimiter
+        trellis, segments, transcript, word_delimiter=args.word_delimiter_reference
     )
 
-    word_segments = merge_words(segments, word_delimiter=args.word_delimiter)
-    for word in word_segments:
-        print(word)
+    word_segments = merge_words(segments, word_delimiter=args.word_delimiter_reference)
+    if DEBUG:
+        for word in word_segments:
+            print(word)
 
-    plot_alignments(trellis, segments, word_segments, waveform[0], args.word_delimiter)
+    plot_alignments(
+        trellis, segments, word_segments, waveform[0], args.word_delimiter_reference
+    )
 
     os.makedirs(args.output_dir, exist_ok=True)
-    # Generate the audio for each segment
-    for i in range(transcript.count(args.word_delimiter) + 1):
-        display_segment(i, output_folder=args.output_dir)
+    # Generate the audio for each segment and write them to a csv file
+
+    alignments = []
+    for i in range(transcript.count(args.word_delimiter_reference) + 1):
+        alignments.append(
+            get_segment(
+                word=word_segments[i], output_folder=args.output_dir, sample_rate=16000
+            )
+        )
+
+    with open(
+        os.path.join(args.output_dir, f"alignments_{os.path.basename(args.ref)}"),
+        "w",
+        encoding="utf-8",
+    ) as fhandler:
+        write = csv.writer(fhandler)
+
+        write.writerow(["onset", "offset", "word"])  # header
+        write.writerows(alignments)

@@ -22,7 +22,7 @@ MONTHS = {
     12: "Dekémvrios",
 }
 
-# replace pomak characters that don't exist in the current model(s)
+# you may want to replace pomak characters that don't exist in current models, for instance:
 CHARS = {"ņ": "n", "ü": "u", "ǘ": "u"}
 
 
@@ -30,7 +30,7 @@ def date2words(sentence, return_separator=False):
     """
     regular expression that matches a date in the following formats:
     dd-mm-yyyy, dd-mm-yy, dd/mm/yyyy, dd/mm/yy. Single digits for day and month are also captured.
-    @sentence: a sentence string, e.g.: "When was that? On 21/05/11, 21-09-1991, 12/05/2010 or 12-4-33?"
+    @sentence: a sentence string, e.g.: "When? On 21/05/11, 21-09-1991, 12/05/2010 or 12-4-33?"
     @return_separator: Whether to return the separator ("/", "-") or to simply leave a space
     """
     # if there is a match, it returns tuples of the seperator together with the date, e.g.:
@@ -73,7 +73,7 @@ def replace_chars(sentence):
     return res
 
 
-def normalize_txt(txt_path):
+def normalize_txt(txt_path, replace_characters=False, do_lowercase=True):
     """
     Load txt as one line string and normalize it
     @txt_path: path to text file, e.g., '/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt'
@@ -81,10 +81,14 @@ def normalize_txt(txt_path):
 
     with open(txt_path, "r", encoding="utf-8") as file:
         txt_data = file.read().replace("\n", " ")
-    return normalize_string(txt_str=txt_data)
+    return normalize_string(
+        txt_str=txt_data,
+        replace_characters=replace_characters,
+        do_lowercase=do_lowercase,
+    )
 
 
-def normalize_string(txt_str, replace_characters=True):
+def normalize_string(txt_str, replace_characters, do_lowercase):
     """
     Normalize a pomak string by:
     - replacing dates with their literal
@@ -107,8 +111,12 @@ def normalize_string(txt_str, replace_characters=True):
     if replace_characters:
         new_txt = replace_chars(new_txt)
 
-    # Covert to lowercase and remove any remaining leading and trailing white spaces.
-    new_txt = new_txt.lower().lstrip().rstrip()
+    if do_lowercase:
+        # don't lowercase when aligning text and audio, for instance
+        new_txt = new_txt.lower()
+
+    # Remove any remaining leading and trailing white spaces.
+    new_txt = new_txt.lstrip().rstrip()
 
     # Remove multiple spaces,
     # e.g. 'The     quick brown    fox' -> 'The quick brown fox'
