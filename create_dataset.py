@@ -3,20 +3,28 @@ import argparse
 import os
 from pathlib import Path
 
+import librosa
 import pandas as pd
 
 from text_normalizer import normalize_txt
 
 
-def create_dataset_csv(corpus_path, dataset_name, split_training_fraction, seed=42):
+def create_dataset_csv(
+    corpus_path, dataset_name, duration_threshold, split_training_fraction, seed=42
+):
     """Create a csv containing the normalized reference and the speech arrays.
     @corpus_path: the path containing wav/mp3 files and their reference txt files
     @dataset_name: the output csv dataset name"""
     audio_paths = Path(corpus_path).rglob("*.[wm][ap][v3]")  # wav or mp3
-
     normalized_ref = []
     paths = []
     for audio_fname in audio_paths:
+        if duration_threshold:
+            duration = librosa.get_duration(filename=audio_fname)
+            if duration > duration_threshold:
+                # skipping audio file because it's too long
+                print("Skipping:", audio_fname, f"({duration}s)")
+                continue
         reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
         # proceed only if there's a reference file as well
         if os.path.isfile(reference_fname):
@@ -58,6 +66,12 @@ def parse_arguments():
             the prefix 'test' and 'training' will be added to the name.",
     )
     parser.add_argument(
+        "--cutoff-duration",
+        type=float,
+        help="Only include audio segments that have a total duration less \
+            than the threshold (in seconds).",
+    )
+    parser.add_argument(
         "--split-training-fraction",
         default=1.0,
         type=float,
@@ -82,6 +96,7 @@ if __name__ == "__main__":
     create_dataset_csv(
         corpus_path=args.corpus_dir,
         dataset_name=args.dataset_name,
+        duration_threshold=args.cutoff_duration,
         split_training_fraction=args.split_training_fraction,
         seed=args.seed,
     )

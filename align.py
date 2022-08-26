@@ -376,7 +376,7 @@ if __name__ == "__main__":
 
     # load wav file
     waveform, _ = torchaudio.load(args.wav)
-    # print(transcribe(processor, model, device, waveform.squeeze()))
+    print(transcribe(processor, model, device, waveform.squeeze()))
     emission = get_emissions(processor, model, device, waveform.squeeze())
     predicted_transcript = processor.batch_decode(emission)
     print(predicted_transcript, "PREDICTED")

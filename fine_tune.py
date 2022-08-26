@@ -100,12 +100,12 @@ class Wav2VecFineTuner:
         self.training_args = TrainingArguments(
             output_dir=args.output_model,
             group_by_length=True,
-            per_device_train_batch_size=2,  # 16
-            per_device_eval_batch_size=2,
-            gradient_accumulation_steps=4,  # was: 2
+            per_device_train_batch_size=8,  # 16
+            per_device_eval_batch_size=8,
+            gradient_accumulation_steps=2,  # was: 2
             gradient_checkpointing=True,  # to save GPU mem
             eval_accumulation_steps=4,
-            evaluation_strategy="steps",  # or steps
+            evaluation_strategy="epoch",  # or steps
             save_steps=100,
             eval_steps=100,
             num_train_epochs=100,  # was: 30

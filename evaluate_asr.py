@@ -5,13 +5,18 @@ Script to evaluate audio files using a transformer model
 import argparse
 import csv
 import os
+import sys
 from pathlib import Path
 
-# it's important that this is imported BEFORE pytorch
-# os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+if "CUDA_VISIBLE_DEVICES" not in os.environ:
+    # it's important that this is set BEFORE pytorch/transformers are imported
+
+    print("Setting CUDA device to 0")
+    os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 
 import librosa
 import torch
+from datasets import load_dataset
 from jiwer import cer, wer
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
@@ -117,6 +122,28 @@ class TextToSpeechEvaluation:
 
         compute_metrics(references, transcriptions, results_filename, audio_files)
 
+    def evaluate_dataset(self, dataset_name, results_filename):
+        """
+        Load a dataset containing paths to audio files and their normalized reference
+        Transcribe them and compute the WER/CER metrics
+        """
+        # load the test set in the following manner, otherwise it'll be regarded a training split
+        data_file = {"test": dataset_name}
+        dataset = load_dataset("csv", data_files=data_file)["test"]
+
+        transcriptions = []
+        print(dataset)
+        for audio_fname in dataset["path"]:
+            speech_array, _ = librosa.load(audio_fname, sr=16000)
+            transcriptions += self.transcribe(speech_array)
+
+        compute_metrics(
+            references=dataset["sentence"],
+            transcriptions=transcriptions,
+            results_fname=results_filename,
+            audio_fnames=dataset["path"],
+        )
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
@@ -124,10 +151,12 @@ if __name__ == "__main__":
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "--audio-path",
-        "-a",
-        help="Path to audio files and their transcription",
-        required=True,
+        "--audio-path", "-a", help="Path to audio files and their transcription",
+    )
+    parser.add_argument(
+        "--dataset-name",
+        help="The file name of the .csv dataset containing the \
+            normalized reference text and the audio file path",
     )
     parser.add_argument(
         "--model",
@@ -156,6 +185,16 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     asr_eval = TextToSpeechEvaluation(model_name=args.model, use_cuda=not args.no_cuda)
-    asr_eval.evaluate_dir(
-        audio_dir=args.audio_path, results_filename=args.results_fname,
-    )
+    if not (args.audio_path or args.dataset_name):
+        sys.exit(
+            "You need to either provide a dataset (--dataset-name) or a path to a \
+            directory containing .wav and .txt reference files (--audio-path"
+        )
+    if args.audio_path:
+        asr_eval.evaluate_dir(
+            audio_dir=args.audio_path, results_filename=args.results_fname
+        )
+    elif args.dataset_name:
+        asr_eval.evaluate_dataset(
+            dataset_name=args.dataset_name, results_filename=args.results_fname
+        )
