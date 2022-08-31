@@ -5,6 +5,7 @@ import argparse
 import itertools
 import json
 import os
+import sys
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Union
 
@@ -75,7 +76,17 @@ class Wav2VecFineTuner:
         if self.device != "cpu":
             # empty cache memory, I've encountered GPU mem issues due to fragmentation
             torch.cuda.empty_cache()
-
+        
+        # the vocab size doesn't match the original model;
+        # remove the old LM head manually to initialise a new one
+        local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
+        if not os.path.isfile(f"{local_pretrained}/pytorch_model.bin"):
+            sys.exit("Please make sure you have downloaded the pre-trained model locally by " \
+            f"running the following command:\n git lfs install \
+                git clone https://huggingface.co/{pretrained_model}")
+        state_dict = torch.load(f"{local_pretrained}/pytorch_model.bin", map_location='cpu')
+        state_dict.pop('lm_head.weight')
+        state_dict.pop('lm_head.bias')
         # FIXME: might need to adapt some hyperparams, esp. dropout values. Current values
         # (dropout rate, layer dropout, learning rate) are based on https://arxiv.org/abs/1904.08779
         # pad_token_id: the model's and CTC's blank token.
@@ -89,7 +100,9 @@ class Wav2VecFineTuner:
             layerdrop=0.1,
             ctc_loss_reduction="mean",
             pad_token_id=self.processor.tokenizer.pad_token_id,
+            state_dict=state_dict # added due to different vocab size
         ).to(self.device)
+
         # the vocabulary size will probably have a different size than the original model,
         # we need to set it here otherwise it might break
         self.model.vocab_size = len(self.processor.tokenizer)
@@ -190,19 +203,19 @@ def parse_arguments():
     parser.add_argument(
         "--word-delimiter-token",
         default="|",
-        help="The token separating words. You might want to use a pipe instead of \
-            a space to make it more visible",
+        help="The token separating words. You might want to use a pipe instead of " \
+            "a space to make it more visible",
     )
     parser.add_argument(
         "--training-dataset-name",
-        help="The file name of the .csv training dataset containing the \
-            normalized reference text and the audio file path",
+        help="The file name of the .csv training dataset containing the " \
+            "normalized reference text and the audio file path",
         required=True,
     )
     parser.add_argument(
         "--test-dataset-name",
-        help="(Optional) The file name of the .csv test dataset containing the \
-            normalized reference text and the audio file path",
+        help="(Optional) The file name of the .csv test dataset containing the " \
+            "normalized reference text and the audio file path",
     )
     parser.add_argument(
         "--no-cuda",
