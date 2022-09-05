@@ -36,7 +36,13 @@ def compute_metrics(references, transcriptions, results_fname, audio_fnames=None
     @results_fname: csv file in which the resutls will be saved
     @audio_fnames: a list with the corresponding audio file names."""
     wer_result = wer(truth=references, hypothesis=transcriptions)
-    print("Total WER:", show_percentage(wer_result))
+    cer_result = cer(truth=references, hypothesis=transcriptions)
+    print(
+        "Total WER:",
+        show_percentage(wer_result),
+        "Total CER:",
+        show_percentage(cer_result),
+    )
 
     with open(results_fname, "w", encoding="UTF-8") as fhandler:
         writer = csv.writer(fhandler, quoting=csv.QUOTE_NONNUMERIC)
@@ -50,7 +56,6 @@ def compute_metrics(references, transcriptions, results_fname, audio_fnames=None
             tmp_wer = show_percentage(wer(truth=reference, hypothesis=prediction))
             tmp_cer = show_percentage(cer(truth=reference, hypothesis=prediction))
             fname = audio_fnames[idx - 1] if audio_fnames is not None else ""
-            print(f"{idx}) WER: {tmp_wer} and CER: {tmp_cer} {fname}")
             writer.writerow([fname, reference, prediction, tmp_wer, tmp_cer])
 
 
@@ -132,7 +137,6 @@ class TextToSpeechEvaluation:
         dataset = load_dataset("csv", data_files=data_file)["test"]
 
         transcriptions = []
-        print(dataset)
         for audio_fname in dataset["path"]:
             speech_array, _ = librosa.load(audio_fname, sr=16000)
             transcriptions += self.transcribe(speech_array)
