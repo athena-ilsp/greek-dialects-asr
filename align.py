@@ -23,7 +23,6 @@ if "CUDA_VISIBLE_DEVICES" not in os.environ:
     print("Setting CUDA device to 0")
     os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 
-import IPython
 import matplotlib.pyplot as plt
 import torch
 import torchaudio
@@ -283,10 +282,10 @@ def plot_alignments(
     ratio = waveform.size(0) / (trellis.size(0) - 1)
     ax2.plot(waveform)
     for word in word_segments:
-        x0 = ratio * word.start
-        x1 = ratio * word.end
-        ax2.axvspan(x0, x1, alpha=0.1, color="red")
-        ax2.annotate(f"{word.score:.2f}", (x0, 0.8))
+        w_onset = ratio * word.start
+        w_offset = ratio * word.end
+        ax2.axvspan(w_onset, w_offset, alpha=0.1, color="red")
+        ax2.annotate(f"{word.score:.2f}", (w_onset, 0.8))
 
     for seg in segments:
         if seg.label != word_delimiter_token:
@@ -301,18 +300,15 @@ def plot_alignments(
 
 
 def get_segment(word, output_folder, sample_rate=16000):
-    """Display the aligned segment.
-    A trick to embed the resulting audio to the generated file.
-    `IPython.display.Audio` has to be the last call in a cell,
-    and there should be only one call par cell."""
+    """Save the aligned segment and return its onset, offset and label"""
     ratio = waveform.size(1) / (trellis.size(0) - 1)
-    x0 = int(ratio * word.start)
-    x1 = int(ratio * word.end)
+    w_onset = int(ratio * word.start)
+    w_offset = int(ratio * word.end)
     filename = os.path.join(output_folder, f"{i}_{word.label}.wav")
-    onset = round(x0 / sample_rate, 3)
-    offset = round(x1 / sample_rate, 3)
+    onset = round(w_onset / sample_rate, 3)
+    offset = round(w_offset / sample_rate, 3)
     print(f"{word.label} ({word.score:.2f}): {onset} - {offset} sec")
-    segment = waveform[:, x0:x1]
+    segment = waveform[:, w_onset:w_offset]
     torchaudio.save(filename, segment, sample_rate)
     return (onset, offset, word.label)
 
