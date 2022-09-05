@@ -35,6 +35,27 @@ For instance:
 
 will output a csv file (pomak_web_voice_collection.csv) containing the pre-processed reference text and the physical path to the wav file.
 
+If you use the --split-training-fraction option, it will output a test and a training set, with the prefixes `test_` and `training_`. For instance:
+
+```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --split-training-fraction 0.85```
+
+will create a training set (`training_pomak_web_voice_collection.csv`) with 85% of the total audio segments, and a test set (`test_pomak_web_voice_collection`) with 15% of the segments.
+
+The dataset files are in the following format:
+
+```csv
+sentence,path
+hóǧena víka,/data/scratch/filotis/audio_segments/16000/R_78_NK9dIF_35.wav
+alá agýna némom níta annók fránka,/data/scratch/filotis/audio_segments/16000/R_52_NK9dIF_13.wav
+žábana flíza faf bunáren,/data/scratch/filotis/audio_segments/16000/R_08_n5WzHj_10.wav
+da jé zǿmiš da só ažónite,/data/scratch/filotis/audio_segments/16000/R_04_n5WzHj_46.wav
+níta nǽko drúgo rábato da právi,/data/scratch/filotis/audio_segments/16000/R_32_n5WzHj_45.wav
+i dal je rábato i dečǿmne mu,/data/scratch/filotis/audio_segments/16000/R_25_xoVY9q_151.wav
+```
+
+In case the GPU cannot handle large audio segments when fine-tuning, you can add a duration cut-off threshold to only include audio segments that have a maximum duration (in seconds).
+To add this option, use the `--cutoff-duration` flag. For instance, `--cutoff-duration 25` will exclude from the dataset audio segments that are longer than 25".
+
 ## Fine-tune a model
 
 To adapt a model on your own data, use the above generated csv dataset file and the fine_tune.py script:
@@ -92,14 +113,14 @@ optional arguments:
   --ref REF             The reference txt file with the transcription
   ```
 
-## Evaluate an ASR
+## Evaluate the ASR
 
 You can use the following script to transcribe and evaluate a wav2vec model on a path containing audio files and their transcription.
 
 ```
 python evaluate_asr.py -h
 
-usage: evaluate_asr.py [-h] --audio_path AUDIO_PATH [--model MODEL] [--cuda] [--results_fname RESULTS_FNAME]
+usage: evaluate_asr.py [-h] [--audio-path AUDIO_PATH] [--dataset-name DATASET_NAME] [--model MODEL] [--no-cuda] [--results-fname RESULTS_FNAME]
 
 Script to evaluate audio files using a transformer model
 
@@ -107,21 +128,32 @@ optional arguments:
   -h, --help            show this help message and exit
   --audio-path AUDIO_PATH, -a AUDIO_PATH
                         Path to audio files and their transcription (default: None)
+  --dataset-name DATASET_NAME
+                        The file name of the .csv dataset containing the normalized reference text and the audio file path (default: None)
   --model MODEL, -m MODEL
                         Name of the transformer model (default: comodoro/wav2vec2-xls-r-300m-west-slavic-cv8)
-  --cuda                Whether to use the GPU (default: False)
+  --no-cuda             Whether to use the CPU only (default: False)
   --results-fname RESULTS_FNAME
                         Name of csv file in which the evaluation results will be stored (default: results.csv)
 ```
 
-For instance: 
+You can either evaluate a folder containing .wav and .txt files, or provide a dataset .csv file. For instance: 
 
 ```
-python evaluate_asr.py --audio-path /data/scratch/filotis/web_voice_collection/ --results-fname wav2vec_xlsr_web_recordings.csv --cuda
+python evaluate_asr.py --audio-path /data/scratch/filotis/audio_segments/16000 --results-fname results_studio_test_set.csv
 ```
 
-will generate a .csv file (`wav2vec_xlsr_web_recordings.csv`) in the following format:
+will generate a .csv file (`results_studio_test_set.csv`) in the following format:
 
 ```csv
-
+"file_name","reference","transcription","wer","cer"
+"/data/scratch/filotis/audio_segments/16000/R_09_NK9dIF_11.wav","i agá je janyštísal kóštono","i agá je janyštísal kóštono",0.0,0.0
+"/data/scratch/filotis/audio_segments/16000/R_10_n5WzHj_43.wav","agá ja ftásala u tæh čúknala vratána","agá ja ftásala u tæh čúknala vratána",0.0,0.0
+"/data/scratch/filotis/audio_segments/16000/R_05_n5WzHj_70.wav","póhnava annóš vratána","póhnava annóš vratána",0.0,0.0
+"/data/scratch/filotis/audio_segments/16000/R_09_NK9dIF_8.wav","dašlól je denǿn da právet svádbono i svírkyne gi je búlo ču faf cǽlo sélono","dašlól je denǿn da právet svádbono i svírkyne gi je búlo ču faf cǽlo sélono",0.0,0.0
+"/data/scratch/filotis/audio_segments/16000/R_54_NK9dIF_12.wav","at kak še vrítsi da izgášame","at kak še vrítsi da izgášame",0.0,0.0
+"/data/scratch/filotis/audio_segments/16000/R_36_n5WzHj_32.wav","faf sélono adín golǽm doš na móža da ti stóri kólkono zaráre še ti stóri faf kasabóno","faf sélono adín golǽm doš na móža da ti stóri kólkono zaráre še ti stóri faf kasabóno",0.0,0.0
+"/data/scratch/filotis/audio_segments/16000/R_73_NK9dIF_7.wav","pak žána at zengíne ni kotróni je ne paglǿva","pak žána at zengíne nikotróni je ne paglǿva",22.22,2.27
+"/data/scratch/filotis/audio_segments/16000/R_32_n5WzHj_57.wav","razdelíli so vrítsi líryne i hasán si je atišlól pak na barčínono na kózyne","razdelíli so vrítsi líryne i hasán si je atišlól pak na barčínono na kózyne",0.0,0.0
+"/data/scratch/filotis/audio_segments/16000/R_08_NK9dIF_56.wav","nevǽstana hi víka","nevǽstana hi víka",0.0,0.0
 ```
