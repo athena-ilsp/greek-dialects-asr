@@ -69,7 +69,7 @@ class Wav2VecFineTuner:
         )
         self.processor.save_pretrained(os.path.basename(output_model_name))
 
-        # in case of cuda, do not set the specific device here; use CUDA_VISIBLE_DEVICES instead
+        # do not set the specific cuda device here; use CUDA_VISIBLE_DEVICES instead
         self.device = torch.device(
             "cpu" if (args.no_cuda or not torch.cuda.is_available()) else "cuda"
         )
@@ -77,26 +77,32 @@ class Wav2VecFineTuner:
             # empty cache memory, I've encountered GPU mem issues due to fragmentation
             torch.cuda.empty_cache()
 
-        # the vocab size doesn't match the original model;
-        # remove the old LM head manually to initialise a new one
+        # normpath returns only the model name (which is the local path) out of the full name, e.g.,
+        # "wav2vec2-large-slavic-parlaspeech-hr" instead of
+        # "classla/wav2vec2-large-slavic-parlaspeech-hr"
         local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
         if not os.path.isfile(f"{local_pretrained}/pytorch_model.bin"):
             sys.exit(
-                "Please make sure you have downloaded the pre-trained model locally by "
-                f"running the following command:\n git lfs install \
-                git clone https://huggingface.co/{pretrained_model}"
+                "Please make sure you have downloaded the pre-trained model locally by running "
+                f"the following command: git clone https://huggingface.co/{pretrained_model} \n"
+                "If the model is not downloaded correctly, you may need to install "
+                "Git Large File Storage (LFS) as well: git lfs install"
             )
         state_dict = torch.load(
             f"{local_pretrained}/pytorch_model.bin", map_location="cpu"
         )
+        # the vocab size doesn't (always) match the original model;
+        # remove the old LM head manually to initialise a new one
+        # otherwise you'll get a size mismatch for lm_head.bias for the new vocabulary size
         state_dict.pop("lm_head.weight")
         state_dict.pop("lm_head.bias")
-        # FIXME: might need to adapt some hyperparams, esp. dropout values. Current values
+
+        # We might need to adapt some hyperparams, esp. dropout values. Current values
         # (dropout rate, layer dropout, learning rate) are based on https://arxiv.org/abs/1904.08779
         # pad_token_id: the model's and CTC's blank token.
         # To save GPU mem, enable PyTorch's gradient checkpointing and set loss reduction to "mean"
         self.model = Wav2Vec2ForCTC.from_pretrained(
-            pretrained_model,
+            local_pretrained,
             attention_dropout=0.1,
             hidden_dropout=0.1,
             feat_proj_dropout=0.0,
@@ -105,12 +111,10 @@ class Wav2VecFineTuner:
             ctc_loss_reduction="mean",
             pad_token_id=self.processor.tokenizer.pad_token_id,
             state_dict=state_dict,  # added due to different vocab size
+            vocab_size=len(self.processor.tokenizer),
         ).to(self.device)
-        del state_dict  # perhaps add gc.collect() to clear the memory?
+        del state_dict  # perhaps add gc.collect() to clear the memory
 
-        # the vocabulary size will probably have a different size than the original model,
-        # we need to set it here otherwise it might break
-        self.model.vocab_size = len(self.processor.tokenizer)
         self.model.freeze_feature_encoder()
         self.model.gradient_checkpointing_enable()
 
@@ -118,9 +122,9 @@ class Wav2VecFineTuner:
         self.training_args = TrainingArguments(
             output_dir=args.output_model,
             group_by_length=True,
-            per_device_train_batch_size=8,  # 16
-            per_device_eval_batch_size=8,
-            gradient_accumulation_steps=2,  # was: 2
+            per_device_train_batch_size=16,
+            per_device_eval_batch_size=16,
+            gradient_accumulation_steps=2,
             gradient_checkpointing=True,  # to save GPU mem
             eval_accumulation_steps=4,
             evaluation_strategy="epoch",  # or steps
@@ -208,7 +212,7 @@ def parse_arguments():
     parser.add_argument(
         "--word-delimiter-token",
         default="|",
-        help="The token separating words. You might want to use a pipe instead of "
+        help="The token separating words in the model. The default is a pipe instead of "
         "a space to make it more visible",
     )
     parser.add_argument(
@@ -219,8 +223,9 @@ def parse_arguments():
     )
     parser.add_argument(
         "--test-dataset-name",
-        help="(Optional) The file name of the .csv test dataset containing the "
+        help="The file name of the .csv test dataset containing the "
         "normalized reference text and the audio file path",
+        required=True,
     )
     parser.add_argument(
         "--no-cuda",
