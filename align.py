@@ -15,13 +15,9 @@ acoustic feature extraction.
 import argparse
 import csv
 import os
+import sys
 from dataclasses import dataclass
-
-if "CUDA_VISIBLE_DEVICES" not in os.environ:
-    # it's important that this is set BEFORE pytorch/transformers are imported
-
-    print("Setting CUDA device to 0")
-    os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import torch
@@ -41,11 +37,8 @@ def parse_arguments():
         "--model_name",
         type=str,
         default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
-        help="A hugging face pre-trained model.\
-            Alternative model: classla/wav2vec2-xls-r-parlaspeech-hr",
-    )
-    parser.add_argument(
-        "--seed", type=int, default=0, help="A seed for torch randomizer"
+        help="A hugging face pre-trained model (local or remote)."
+        "Alternative model: classla/wav2vec2-xls-r-parlaspeech-hr",
     )
     parser.add_argument(
         "--no-cuda",
@@ -57,16 +50,16 @@ def parse_arguments():
         "--sample-rate", "-sr", default=16000, help="The wav audio file sample rate"
     )
     parser.add_argument(
-        "--wav",
-        default="/data/scratch/filotis/web_voice_collection/16000/selma_fil42_1652106524207.wav",
-        type=str,
-        help="the audio file that will be aligned",
+        "--wav", type=str, help="the audio file that will be aligned",
     )
     parser.add_argument(
-        "--ref",
-        default="/data/scratch/filotis/web_voice_collection/16000/selma_fil42_1652106524207.txt",
+        "--ref", type=str, help="The reference txt file with the transcription",
+    )
+    parser.add_argument(
+        "--align-folder",
         type=str,
-        help="The reference txt file with the transcription",
+        help="Path to a folder containing multiple .wav files "
+        "and their reference .txt files. All files will be aligned.",
     )
     parser.add_argument(
         "--word-delimiter-reference",
@@ -77,6 +70,18 @@ def parse_arguments():
         "--output_dir",
         default="aligned_segments",
         help="The output dir containing all word segments",
+    )
+    parser.add_argument(
+        "--show-plots-and-info",
+        action="store_true",
+        default=False,
+        help="Use this flag to show all plots and alignment details",
+    )
+    parser.add_argument(
+        "--save-segments",
+        action="store_true",
+        default=False,
+        help="Use this flag to save all word segments into individual .wav files",
     )
     return parser.parse_args()
 
@@ -299,18 +304,21 @@ def plot_alignments(
     plt.show()
 
 
-def get_segment(word, output_folder, sample_rate=16000):
+def get_segment(word_segment, output_folder, save_segments, sample_rate=16000):
     """Save the aligned segment and return its onset, offset and label"""
     ratio = waveform.size(1) / (trellis.size(0) - 1)
-    w_onset = int(ratio * word.start)
-    w_offset = int(ratio * word.end)
-    filename = os.path.join(output_folder, f"{i}_{word.label}.wav")
+    w_onset = int(ratio * word_segment.start)
+    w_offset = int(ratio * word_segment.end)
+    filename = os.path.join(output_folder, f"{i}_{word_segment.label}.wav")
     onset = round(w_onset / sample_rate, 3)
     offset = round(w_offset / sample_rate, 3)
-    print(f"{word.label} ({word.score:.2f}): {onset} - {offset} sec")
-    segment = waveform[:, w_onset:w_offset]
-    torchaudio.save(filename, segment, sample_rate)
-    return (onset, offset, word.label)
+    if save_segments:
+        print(
+            f"{word_segment.label} ({word_segment.score:.2f}): {onset} - {offset} sec"
+        )
+        segment = waveform[:, w_onset:w_offset]
+        torchaudio.save(filename, segment, sample_rate)
+    return (onset, offset, word_segment.label)
 
 
 def transcribe(processor, model, device, waveform):
@@ -348,10 +356,21 @@ def get_emissions(processor, model, device, waveform):
 if __name__ == "__main__":
     args = parse_arguments()
 
-    torch.random.manual_seed(args.seed)  # is this used somewhere?
+    if not (
+        (args.ref and args.wav)
+        or (args.align_folder and os.path.isdir(args.align_folder))
+    ):
+        sys.exit(
+            "Please provide either a .wav file (--wav) and its reference .txt file "
+            " (--ref) or a folder (--align-folder) containing multiple audio and reference files."
+        )
+
     device = torch.device(
         "cpu" if (args.no_cuda or not torch.cuda.is_available()) else "cuda"
     )
+
+    # make sure that the output folder (where will we store the alignments) exists
+    os.makedirs(args.output_dir, exist_ok=True)
 
     local_model_name = args.model_name
     if os.path.isdir(local_model_name):
@@ -363,100 +382,110 @@ if __name__ == "__main__":
     model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(device)
     processor = Wav2Vec2Processor.from_pretrained(args.model_name)
 
-    # load and normalize the reference file
-    transcript = normalize_txt(args.ref, do_lowercase=False)
-    # convert transcript string to tokens
-    with processor.as_target_processor():
-        tokens = processor(transcript).input_ids
+    normalized_ref = []
+    paths = []
+    if args.align_folder:
+        audio_paths = Path(args.align_folder).rglob("*.[wm][ap][v3]")  # wav or mp3
+        for audio_fname in audio_paths:
+            reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
+            # proceed only if there's a reference file as well
+            if os.path.isfile(reference_fname):
+                # load and normalize the reference file
+                normalized_ref.append(
+                    normalize_txt(reference_fname, do_lowercase=False)
+                )
+                paths.append(audio_fname)
+    else:
+        # otherwise just append the single example provided
+        paths.append(args.wav)
+        # load and normalize the reference file
+        normalized_ref.append(normalize_txt(args.ref, do_lowercase=False))
 
-    # load wav file
-    waveform, _ = torchaudio.load(args.wav)
-    emission = get_emissions(processor, model, device, waveform.squeeze())
+    # iterate through the audio-reference pairs and align
+    for transcript, audio_file in zip(normalized_ref, paths):
+        # convert transcript string to tokens
+        with processor.as_target_processor():
+            tokens = processor(transcript).input_ids
 
-    predicted_transcript = processor.batch_decode(emission)
+        # load wav file
+        waveform, _ = torchaudio.load(audio_file)
+        emission = get_emissions(processor, model, device, waveform.squeeze())
 
-    test_working_example = False
-    if test_working_example:
-        SPEECH_FILE = torchaudio.utils.download_asset(
-            "tutorial-assets/Lab41-SRI-VOiCES-src-sp0307-ch127535-sg0042.wav"
-        )
-        bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H
-        model = bundle.get_model().to(device)
-        labels = bundle.get_labels()
-        with torch.inference_mode():
-            waveform, _ = torchaudio.load(SPEECH_FILE)
-            emissions, _ = model(waveform.to(device))
-            emissions = torch.log_softmax(emissions, dim=-1)
-        emission = emissions[0].cpu().detach()
+        predicted_transcript = processor.batch_decode(emission)
 
-        transcript = "one zero zero zero one nine oh two one oh zero one eight zero three".upper()
-        dictionary = {c: i for i, c in enumerate(labels)}
-        # replace pipe with space
-        dictionary[" "] = dictionary["|"]
-        del dictionary["|"]
-        tokens = [dictionary[c] for c in transcript]
+        if args.show_plots_and_info:
+            plt.imshow(emission.T, aspect="auto")
+            plt.colorbar()
+            plt.title("Frame-wise class probability")
+            plt.xlabel("Time")
+            plt.ylabel("Labels")
+            plt.autoscale()
+            plt.show()
 
-    plt.imshow(emission.T, aspect="auto")
-    plt.colorbar()
-    plt.title("Frame-wise class probability")
-    plt.xlabel("Time")
-    plt.ylabel("Labels")
-    plt.autoscale()
-    plt.show()
+        trellis = get_trellis(emission, tokens)
 
-    trellis = get_trellis(emission, tokens)
+        if args.show_plots_and_info:
+            # visualize the path. This should show a trace of high prob. crossing the matrix
+            plt.imshow(trellis[1:, 1:].T, origin="lower")
+            plt.annotate("- Inf", (trellis.size(1) / 5, trellis.size(1) / 1.5))
+            plt.colorbar()
+            plt.show()
 
-    # visualize the path. This should show a trace of high prob. crossing the matrix
-    plt.imshow(trellis[1:, 1:].T, origin="lower")
-    plt.annotate("- Inf", (trellis.size(1) / 5, trellis.size(1) / 1.5))
-    plt.colorbar()
-    plt.show()
+        # traverse the trellis following the elements with high probability (backtrack)
+        path = backtrack(trellis, emission, tokens)
+        if args.show_plots_and_info:
+            for p in path:
+                print(p)
 
-    DEBUG = False
-    # traverse the trellis following the elements with high probability (backtrack)
-    path = backtrack(trellis, emission, tokens)
-    if DEBUG:
-        for p in path:
-            print(p)
+        plot_trellis_with_path(trellis, path)
 
-    plot_trellis_with_path(trellis, path)
+        # Merge the labels
+        segments = merge_repeats(path)
+        if args.show_plots_and_info:
+            for seg in segments:
+                print(seg)
 
-    # Merge the labels
-    segments = merge_repeats(path)
-    if DEBUG:
-        for seg in segments:
-            print(seg)
-
-    plot_trellis_with_segments(
-        trellis, segments, transcript, word_delimiter=args.word_delimiter_reference
-    )
-
-    word_segments = merge_words(segments, word_delimiter=args.word_delimiter_reference)
-    if DEBUG:
-        for word in word_segments:
-            print(word)
-
-    plot_alignments(
-        trellis, segments, word_segments, waveform[0], args.word_delimiter_reference
-    )
-
-    os.makedirs(args.output_dir, exist_ok=True)
-    # Generate the audio for each segment and write them to a csv file
-
-    alignments = []
-    for i in range(transcript.count(args.word_delimiter_reference) + 1):
-        alignments.append(
-            get_segment(
-                word=word_segments[i], output_folder=args.output_dir, sample_rate=16000
+            plot_trellis_with_segments(
+                trellis,
+                segments,
+                transcript,
+                word_delimiter=args.word_delimiter_reference,
             )
+
+        word_segments = merge_words(
+            segments, word_delimiter=args.word_delimiter_reference
         )
+        if args.show_plots_and_info:
+            for word in word_segments:
+                print(word)
 
-    with open(
-        os.path.join(args.output_dir, f"alignments_{os.path.basename(args.ref)}"),
-        "w",
-        encoding="utf-8",
-    ) as fhandler:
-        write = csv.writer(fhandler)
+        if args.show_plots_and_info:
+            plot_alignments(
+                trellis,
+                segments,
+                word_segments,
+                waveform[0],
+                args.word_delimiter_reference,
+            )
 
-        write.writerow(["onset", "offset", "word"])  # header
-        write.writerows(alignments)
+        # Write the alignments to a csv file and (optionally) generate audio files for each segment
+        alignments = []
+        for i in range(transcript.count(args.word_delimiter_reference) + 1):
+            alignments.append(
+                get_segment(
+                    word_segment=word_segments[i],
+                    output_folder=args.output_dir,
+                    save_segments=args.save_segments,
+                    sample_rate=16000,
+                )
+            )
+
+        with open(
+            os.path.join(args.output_dir, f"alignments_{os.path.basename(args.ref)}"),
+            "w",
+            encoding="utf-8",
+        ) as fhandler:
+            write = csv.writer(fhandler, delimiter="\t")
+
+            write.writerow(["onset", "offset", "word"])  # header
+            write.writerows(alignments)
