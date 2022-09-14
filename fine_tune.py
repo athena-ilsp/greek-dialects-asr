@@ -1,5 +1,8 @@
 """
-Fine-tune a wav2vec model on pomak
+Fine-tune a wav2vec model on pomak data.
+This script is based on the following two tutorials:
+- https://colab.research.google.com/github/patrickvonplaten/notebooks/blob/master/Fine_Tune_XLSR_Wav2Vec2_on_Turkish_ASR_with_%F0%9F%A4%97_Transformers.ipynb
+- https://huggingface.co/comodoro/wav2vec2-xls-r-300m-west-slavic-cv8/tree/main
 """
 import argparse
 import itertools
