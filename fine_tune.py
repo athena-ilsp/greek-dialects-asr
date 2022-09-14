@@ -113,7 +113,7 @@ class Wav2VecFineTuner:
             state_dict=state_dict,  # added due to different vocab size
             vocab_size=len(self.processor.tokenizer),
         ).to(self.device)
-        del state_dict  # perhaps add gc.collect() to clear the memory
+        del state_dict  # no longer needed
 
         self.model.freeze_feature_encoder()
         self.model.gradient_checkpointing_enable()
@@ -122,8 +122,8 @@ class Wav2VecFineTuner:
         self.training_args = TrainingArguments(
             output_dir=args.output_model,
             group_by_length=True,
-            per_device_train_batch_size=16,
-            per_device_eval_batch_size=16,
+            per_device_train_batch_size=8,
+            per_device_eval_batch_size=8,
             gradient_accumulation_steps=2,
             gradient_checkpointing=True,  # to save GPU mem
             eval_accumulation_steps=4,
@@ -137,6 +137,7 @@ class Wav2VecFineTuner:
             warmup_steps=500,
             save_total_limit=2,
             no_cuda=no_cuda,  # added
+            optim="adamw_torch",  # added because the default ("adamw_hf") throws a warning
         )
 
     def prepare_dataset(self, batch, sampling_rate=16000):

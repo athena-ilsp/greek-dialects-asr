@@ -30,7 +30,7 @@ def create_dataset_csv(
         if os.path.isfile(reference_fname):
             normalized_ref.append(normalize_txt(reference_fname))
             paths.append(audio_fname)
-    dataset = pd.DataFrame({"sentence": normalized_ref, "path": paths})
+    dataset = pd.DataFrame({"path": paths, "sentence": normalized_ref})
     # write to csv without an index column
 
     if split_training_fraction < 1.0:
