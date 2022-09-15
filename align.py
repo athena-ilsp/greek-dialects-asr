@@ -341,7 +341,8 @@ def transcribe(processor, model, device, waveform):
 def get_emissions(processor, model, device, waveform):
     """get the emissions"""
     inputs = processor(
-        waveform[0, :], sampling_rate=16_000, return_tensors="pt", padding=True
+        #waveform[0, :], sampling_rate=16_000, return_tensors="pt", padding=True
+        waveform[:], sampling_rate=16_000, return_tensors="pt", padding=True
     ).to(device)
     with torch.inference_mode():
         logits = model(
@@ -481,7 +482,7 @@ if __name__ == "__main__":
             )
 
         with open(
-            os.path.join(args.output_dir, f"alignments_{os.path.basename(args.ref)}"),
+            os.path.join(args.output_dir, f"alignments_{os.path.basename(audio_file)}"),
             "w",
             encoding="utf-8",
         ) as fhandler:
