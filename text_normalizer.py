@@ -22,9 +22,6 @@ MONTHS = {
     12: "Dekémvrios",
 }
 
-# you may want to replace pomak characters that don't exist in current models, for instance:
-CHARS = {"ņ": "n", "ü": "u", "ǘ": "u"}
-
 
 def date2words(sentence, return_separator=False):
     """
@@ -58,6 +55,11 @@ def replace_num(match):
     """
     match = match.group()
     return num2words(int(match), lang="pk")
+
+
+# you may want to replace pomak characters that don't exist in current models,
+# for instance: {"ņ": "n", "ü": "u", "ǘ": "u"}
+CHARS = {}
 
 
 def replace_chars(sentence):
