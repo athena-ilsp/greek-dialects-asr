@@ -93,25 +93,82 @@ The default word delimiter token is the pipe. If you want to change it to a blan
 To make use of the GPUs, use the ```--cuda``` flag.
 
 
-## Align a single .wav file to its reference text
+## Align a .wav file to its reference text
 
 
 ```
 python align.py -h
+```
 
-usage: Align a reference file and a corresponding wav file [-h] [--model_name MODEL_NAME] [--seed SEED] [--cuda] [--sample_rate SAMPLE_RATE] [--wav WAV] [--ref REF]
+This script takes as input an audio file and its reference .txt file and outputs a tab-seperated file with the onset time (in seconds), offset (in seconds), and the aligned word.
+
+```
+usage: align.py [-h] [--model_name MODEL_NAME] [--no-cuda]
+                [--sample-rate SAMPLE_RATE] [--wav WAV] [--ref REF]
+                [--align-folder ALIGN_FOLDER]
+                [--word-delimiter-reference WORD_DELIMITER_REFERENCE]
+                [--output-dir OUTPUT_DIR] [--show-plots-and-info]
+                [--save-segments]
+
+Align a reference file and a corresponding wav file
 
 optional arguments:
   -h, --help            show this help message and exit
   --model_name MODEL_NAME
-                        A hugging face pre-trained model. Alternative model: classla/wav2vec2-xls-r-parlaspeech-hr
-  --seed SEED           A seed for torch randomizer
-  --cuda                Use the GPU when available
-  --sample_rate SAMPLE_RATE, -sr SAMPLE_RATE
-                        The wav audio file sample rate
-  --wav WAV             the audio file that will be aligned
+                        A hugging face pre-trained model (local or
+                        remote).Alternative model: classla/wav2vec2-xls-r-
+                        parlaspeech-hr (default:
+                        comodoro/wav2vec2-xls-r-300m-west-slavic-cv8)
+  --no-cuda             Use this flag to run on CPUs only, even if a GPU is
+                        available (default: False)
+  --sample-rate SAMPLE_RATE, -sr SAMPLE_RATE
+                        The wav audio file sample rate (default: 16000)
+  --wav WAV             the audio file that will be aligned (default: None)
   --ref REF             The reference txt file with the transcription
+                        (default: None)
+  --align-folder ALIGN_FOLDER
+                        Path to a folder containing multiple .wav files and
+                        their reference .txt files. All files will be aligned.
+                        (default: None)
+  --word-delimiter-reference WORD_DELIMITER_REFERENCE
+                        The word delimiter token of the reference text.
+                        (default: )
+  --output-dir OUTPUT_DIR
+                        The output dir containing all word segments (default:
+                        aligned_segments)
+  --show-plots-and-info
+                        Use this flag to show all plots and alignment details
+                        (default: False)
+  --save-segments       Use this flag to save all word segments into
+                        individual .wav files (default: False)
   ```
+
+You can either provide i) a single pair using the --ref (reference) file and --wav (audio) file, or ii) an --align-folder containing multiple audio-reference pairs.
+
+For instance, `python align.py --ref R_01_n5WzHj.txt --wav R_01_n5WzHj.wav` will output an `alignments_R_01_n5WzHj.txt` file starting with the following lines:
+
+```csv
+onset	offset	word
+1.18	1.24	Na
+1.34	1.64	isój
+1.72	2.0	düņó
+2.64	2.84	íma
+3.06	3.36	türlǘ
+3.5	3.78	türlǘ
+3.92	4.42	hálove
+6.0	6.08	Na
+6.16	6.46	isój
+```
+
+The default model is a pre-trained one. To use your own, give the hugging face model using the `--model-name` flag. It can either be a remote hugging face model or a locally fine-tuned one.
+
+If you want to change the folder in which the alignment files will be saved, provide the target folder using the `--output-dir` flag.
+
+To save the word segments for easy inspection, use the `--save-segments` flag and the individual .wav segments (e.g., for the word `isój`) will be saved in the same folder.
+
+If you need more information regarding the alignments, usually for debugging purposes, use the ` --show-plots-and-info` flag.
+
+Note that if your audio files are long, it is likely that you will get a CUDA mem error for those files and you won't get an alignment. To align these files, use the `--no-cuda` option to run the script on the CPU. If you are aligning several pairs, the script will look for files that have no alignment file in the output folder, and will only run those on the CPU.
 
 ## Evaluate the ASR
 

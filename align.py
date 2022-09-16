@@ -67,7 +67,7 @@ def parse_arguments():
         help="The word delimiter token of the reference text.",
     )
     parser.add_argument(
-        "--output_dir",
+        "--output-dir",
         default="aligned_segments",
         help="The output dir containing all word segments",
     )
