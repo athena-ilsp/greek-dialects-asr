@@ -320,28 +320,11 @@ def get_segment(word_segment, output_folder, save_segments, sample_rate=16000):
         torchaudio.save(filename, segment, sample_rate)
     return (onset, offset, word_segment.label)
 
-
-def transcribe(processor, model, device, waveform):
-    """transcribe an audio array"""
-    inputs = processor(
-        waveform[0, :], sampling_rate=16_000, return_tensors="pt", padding=True
-    ).to(device)
-    with torch.no_grad():
-        logits = model(
-            inputs.input_values,
-            attention_mask=inputs.attention_mask
-            if "attention_mask" in inputs
-            else None,
-        ).logits
-
-    predicted_ids = torch.argmax(logits, dim=-1)
-    return processor.batch_decode(predicted_ids)
-
-
 def get_emissions(processor, model, device, waveform):
     """get the emissions"""
+    # the expected audio file is a 16kHz mono wav. If you use a stereo channel,
+    # the expected input is waveform[0, :] instead of waveform[:]
     inputs = processor(
-        # waveform[0, :], sampling_rate=16_000, return_tensors="pt", padding=True
         waveform[:],
         sampling_rate=16_000,
         return_tensors="pt",
