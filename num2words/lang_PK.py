@@ -27,10 +27,10 @@ class Num2Word_PK(Num2Word_Base):
     """
     def __init__(self):
         self.precision = 2
-        self.negword = u"eksi"
-        self.pointword = u"virgül"
-        self.CURRENCY_UNIT = u"lira"
-        self.CURRENCY_SUBUNIT = u"kuruş"
+        self.negword = u"eksí"
+        self.pointword = u"noktá"
+        self.CURRENCY_UNIT = u"evró"
+        self.CURRENCY_SUBUNIT = u"sent"
         self.errmsg_nonnum = u"Only numbers can be converted to text."
         self.errmsg_floatord = u"Non-integer {} cannot be used for sorting."
         self.errmsg_negord = u"Non-positive {} cannot be used for sorting."
