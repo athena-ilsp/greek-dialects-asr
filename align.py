@@ -341,8 +341,11 @@ def transcribe(processor, model, device, waveform):
 def get_emissions(processor, model, device, waveform):
     """get the emissions"""
     inputs = processor(
-        #waveform[0, :], sampling_rate=16_000, return_tensors="pt", padding=True
-        waveform[:], sampling_rate=16_000, return_tensors="pt", padding=True
+        # waveform[0, :], sampling_rate=16_000, return_tensors="pt", padding=True
+        waveform[:],
+        sampling_rate=16_000,
+        return_tensors="pt",
+        padding=True,
     ).to(device)
     with torch.inference_mode():
         logits = model(
@@ -404,13 +407,27 @@ if __name__ == "__main__":
 
     # iterate through the audio-reference pairs and align
     for transcript, audio_file in zip(normalized_ref, paths):
+        # the output filename is in the following format: alignments_[audio_file_name_stem].txt
+        alignments_filename = os.path.join(
+            args.output_dir, f"alignments_{Path(audio_file).stem}.txt"
+        )
+        if os.path.exists(alignments_filename):
+            print(f"{alignments_filename} already exists; will skip alignment.")
+            continue
+
         # convert transcript string to tokens
         with processor.as_target_processor():
             tokens = processor(transcript).input_ids
 
         # load wav file
         waveform, _ = torchaudio.load(audio_file)
-        emission = get_emissions(processor, model, device, waveform.squeeze())
+        try:
+            emission = get_emissions(processor, model, device, waveform.squeeze())
+        except RuntimeError as e:
+            torch.cuda.empty_cache()
+            # we get CUDA mem error for these large audio files, skip them for now
+            print(f"CUDA mem issue, run on CPU: {audio_file}")
+            continue
 
         predicted_transcript = processor.batch_decode(emission)
 
@@ -481,11 +498,7 @@ if __name__ == "__main__":
                 )
             )
 
-        with open(
-            os.path.join(args.output_dir, f"alignments_{os.path.basename(audio_file)}"),
-            "w",
-            encoding="utf-8",
-        ) as fhandler:
+        with open(alignments_filename, "w", encoding="utf-8") as fhandler:
             write = csv.writer(fhandler, delimiter="\t")
 
             write.writerow(["onset", "offset", "word"])  # header

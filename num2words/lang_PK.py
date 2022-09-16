@@ -22,17 +22,20 @@ from .base import Num2Word_Base
 
 
 class Num2Word_PK(Num2Word_Base):
+    """
+    The main class that converts numbers into Pomak literals
+    """
     def __init__(self):
         self.precision = 2
         self.negword = u"eksi"
         self.pointword = u"virgül"
         self.CURRENCY_UNIT = u"lira"
         self.CURRENCY_SUBUNIT = u"kuruş"
-        self.errmsg_nonnum = u"Sadece sayılar yazıya çevrilebilir."
-        self.errmsg_floatord = u"Tam sayı olmayan {} sıralamada kullanılamaz."
-        self.errmsg_negord = u"Pozitif olmayan {} sıralamada kullanılamaz."
-        self.errmsg_toobig = u"abs({}) sayı yazıya çevirmek için çok büyük. " \
-                             u"Yazıya çevrilebilecek en büyük rakam {}."
+        self.errmsg_nonnum = u"Only numbers can be converted to text."
+        self.errmsg_floatord = u"Non-integer {} cannot be used for sorting."
+        self.errmsg_negord = u"Non-positive {} cannot be used for sorting."
+        self.errmsg_toobig = u"abs({}) The number is too large to transcribe. " \
+                             u"The largest digit that can be converted to text is {}."
         self.exclude_title = []
         self.DECIMAL_SIGN = ","
         self.ORDINAL_SIGN = "."
