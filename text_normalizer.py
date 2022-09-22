@@ -75,13 +75,15 @@ def replace_chars(sentence):
     return res
 
 
-def normalize_txt(txt_path, replace_characters=False, do_lowercase=True):
+def normalize_txt(
+    txt_path, replace_characters=False, do_lowercase=True, encoding="utf-8-sig"
+):
     """
     Load txt as one line string and normalize it
     @txt_path: path to text file, e.g., '/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt'
     """
 
-    with open(txt_path, "r", encoding="utf-8") as file:
+    with open(txt_path, "r", encoding=encoding) as file:
         txt_data = file.read().replace("\n", " ")
     return normalize_string(
         txt_str=txt_data,
@@ -99,6 +101,8 @@ def normalize_string(txt_str, replace_characters, do_lowercase):
     - lowering the text
     - striping trailing white space
     @txt_str: a text string
+    @replace_characters: whether to replace specific characters (specified in the CHARS dict)
+    @do_lowercase: whether to lowercase all words
     """
     # Find and replace all dates
     new_txt = date2words(txt_str)

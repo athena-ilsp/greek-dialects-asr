@@ -320,15 +320,13 @@ def get_segment(word_segment, output_folder, save_segments, sample_rate=16000):
         torchaudio.save(filename, segment, sample_rate)
     return (onset, offset, word_segment.label)
 
+
 def get_emissions(processor, model, device, waveform):
     """get the emissions"""
     # the expected audio file is a 16kHz mono wav. If you use a stereo channel,
     # the expected input is waveform[0, :] instead of waveform[:]
     inputs = processor(
-        waveform[:],
-        sampling_rate=16_000,
-        return_tensors="pt",
-        padding=True,
+        waveform[:], sampling_rate=16_000, return_tensors="pt", padding=True,
     ).to(device)
     with torch.inference_mode():
         logits = model(
