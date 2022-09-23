@@ -243,12 +243,11 @@ def parse_arguments():
 
 def create_vocab_dict(references, word_delimiter, vocab_fname):
     """prepares the vocab.json file and the labels based on the reference files"""
-
-    alphabet_characters = list(references)
+    alphabet_characters = list(itertools.chain(*list(references)))
     # ignore the word delimiter for now, we'll add it at the very beginning
     sorted_labels = [
         x
-        for x in sorted(set(list(itertools.chain(*alphabet_characters))))
+        for x in sorted(set(alphabet_characters))
         if x not in [" ", word_delimiter]
     ]
     # add the word delimiter at the beginning

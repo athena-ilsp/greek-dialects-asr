@@ -28,8 +28,11 @@ def create_dataset_csv(
         reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
         # proceed only if there's a reference file as well
         if os.path.isfile(reference_fname):
-            normalized_ref.append(normalize_txt(reference_fname))
-            paths.append(audio_fname)
+            normalized_text = normalize_txt(reference_fname)
+            if normalized_text:
+                # make sure that the normalized text contains words
+                normalized_ref.append(normalized_text)
+                paths.append(audio_fname)
     dataset = pd.DataFrame({"path": paths, "sentence": normalized_ref})
     # write to csv without an index column
 
