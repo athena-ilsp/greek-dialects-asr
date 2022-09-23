@@ -1,5 +1,5 @@
 """
-Text normalization for Pomak (see: normalize_string())
+Text normalization for Pomak
 """
 
 import argparse
@@ -22,15 +22,12 @@ MONTHS = {
     12: "Dekémvrios",
 }
 
-# replace pomak characters that don't exist in the current model(s)
-CHARS = {"ņ": "n", "ü": "u", "ǘ": "u"}
-
 
 def date2words(sentence, return_separator=False):
     """
     regular expression that matches a date in the following formats:
     dd-mm-yyyy, dd-mm-yy, dd/mm/yyyy, dd/mm/yy. Single digits for day and month are also captured.
-    @sentence: a sentence string, e.g.: "When was that? On 21/05/11, 21-09-1991, 12/05/2010 or 12-4-33?"
+    @sentence: a sentence string, e.g.: "When? On 21/05/11, 21-09-1991, 12/05/2010 or 12-4-33?"
     @return_separator: Whether to return the separator ("/", "-") or to simply leave a space
     """
     # if there is a match, it returns tuples of the seperator together with the date, e.g.:
@@ -60,6 +57,11 @@ def replace_num(match):
     return num2words(int(match), lang="pk")
 
 
+# you may want to replace pomak characters that don't exist in current models,
+# for instance: {"ņ": "n", "ü": "u", "ǘ": "u"}
+CHARS = {}
+
+
 def replace_chars(sentence):
     """
     replaces certain accented characters (from dict CHARS) in a string
@@ -73,18 +75,24 @@ def replace_chars(sentence):
     return res
 
 
-def normalize_txt(txt_path):
+def normalize_txt(
+    txt_path, replace_characters=False, do_lowercase=True, encoding="utf-8-sig"
+):
     """
     Load txt as one line string and normalize it
     @txt_path: path to text file, e.g., '/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt'
     """
 
-    with open(txt_path, "r", encoding="utf-8") as file:
+    with open(txt_path, "r", encoding=encoding) as file:
         txt_data = file.read().replace("\n", " ")
-    return normalize_string(txt_str=txt_data)
+    return normalize_string(
+        txt_str=txt_data,
+        replace_characters=replace_characters,
+        do_lowercase=do_lowercase,
+    )
 
 
-def normalize_string(txt_str, replace_characters=True):
+def normalize_string(txt_str, replace_characters, do_lowercase):
     """
     Normalize a pomak string by:
     - replacing dates with their literal
@@ -93,9 +101,9 @@ def normalize_string(txt_str, replace_characters=True):
     - lowering the text
     - striping trailing white space
     @txt_str: a text string
+    @replace_characters: whether to replace specific characters (specified in the CHARS dict)
+    @do_lowercase: whether to lowercase all words
     """
-    # print("\nOriginal:\n",txt_str)
-
     # Find and replace all dates
     new_txt = date2words(txt_str)
 
@@ -103,27 +111,24 @@ def normalize_string(txt_str, replace_characters=True):
     new_txt = re.sub(r"\d+", replace_num, new_txt)
 
     # Ignore special characters
-    chars_to_ignore = "[\,\?\.\!\-\;\:\/\"\“\„\%\”\�\–'\`\«\»\(\)\—\’\…\³'̌\•]"
+    chars_to_ignore = "[\[\,\?\.\!\-\;\:\/\"\“\„\%\”\�\–'\`\«\»\(\)\—\’\…\³'̌\•\]]"
     new_txt = re.sub(chars_to_ignore, " ", new_txt)
 
     if replace_characters:
         new_txt = replace_chars(new_txt)
 
-    # Covert to lowercase and remove any remaining leading and trailing white spaces.
-    new_txt = new_txt.lower().lstrip().rstrip()
+    if do_lowercase:
+        # don't lowercase when aligning text and audio, for instance
+        new_txt = new_txt.lower()
+
+    # Remove any remaining leading and trailing white spaces.
+    new_txt = new_txt.lstrip().rstrip()
 
     # Remove multiple spaces,
     # e.g. 'The     quick brown    fox' -> 'The quick brown fox'
     new_txt = re.sub(" +", " ", new_txt)
 
     return new_txt
-
-
-def test_paths(t_path="/data/scratch/kosmas/filotis_studio_rec/R_02_9G75fk.txt"):
-    """
-    Test a specific file (e.g., R_02_9G75fk or R_11_xoVY9q)
-    """
-    print(normalize_txt(t_path))
 
 
 if __name__ == "__main__":

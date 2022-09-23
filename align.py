@@ -1,13 +1,24 @@
 """
-Script to align wav and text files
+Script to align wav and text files. The script is heavily based on
+Moto Hira's tutorial:
+https://pytorch.org/tutorials/intermediate/forced_alignment_with_torchaudio_tutorial.html
+
+The process of alignment looks like the following:
+1. Estimate the frame-wise label probability from audio waveform
+2. Generate the trellis matrix which represents the probability of
+   labels aligned at time step.
+3. Find the most likely path from the trellis matrix.
+
+In this example, we use torchaudio's Wav2Vec2 model for
+acoustic feature extraction.
 """
 import argparse
-import json
-import wave
+import csv
+import os
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 
-import IPython
-import librosa
 import matplotlib.pyplot as plt
 import torch
 import torchaudio
@@ -15,102 +26,64 @@ from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
 from text_normalizer import normalize_txt
 
-parser = argparse.ArgumentParser("Align a reference file and a corresponding wav file")
-parser.add_argument(
-    "--model_name",
-    type=str,
-    default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
-    help="A hugging face pre-trained model.\
-         Alternative model: classla/wav2vec2-xls-r-parlaspeech-hr",
-)
-parser.add_argument("--seed", type=int, default=0, help="A seed for torch randomizer")
-parser.add_argument(
-    "--gpu", action="store_true", default=False, help="Use the GPU when available"
-)
-parser.add_argument(
-    "--sample_rate", "-sr", default=16000, help="The wav audio file sample rate"
-)
-parser.add_argument(
-    "--wav",
-    default="/data/scratch/filotis/web_voice_collection/selma_fil42_1652106524207.wav",
-    type=str,
-    help="the audio file that will be aligned",
-)
-parser.add_argument(
-    "--ref",
-    default="/data/scratch/filotis/web_voice_collection/selma_fil42_1652106524207.txt",
-    type=str,
-    help="The reference txt file with the transcription",
-)
 
-args = parser.parse_args()
-
-
-# matplotlib.rcParams['figure.figsize'] = [16.0, 4.8]
-torch.random.manual_seed(args.seed)
-device = torch.device(
-    "cpu" if not (args.gpu and torch.cuda.is_available()) else "cuda:0"
-)
-
-# bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H
-# model = bundle.get_model().to(device)
-# labels = bundle.get_labels()
-
-# load and normalize the reference file
-transcript = normalize_txt(args.ref)
-transcript = transcript.replace(" ", "|")
-
-
-def load_dict_tokens():
-    """
-    Create or load a dict with the vocabulary tokens
-    """
-    with open("vocab-west-slavic.json", "r", encoding="utf-8") as jhandler:
-        dictionary = json.load(jhandler)
-    # dictionary["ǽ"] = 55
-    # dictionary["ņ"] = 56
-    # dictionary["ǘ"] = 57
-    return dictionary
-
-
-model = Wav2Vec2ForCTC.from_pretrained(args.model_name).to(device)
-# tokenizer = Wav2Vec2CTCTokenizer.from_pretrained("./", unk_token="[UNK]", pad_token="[PAD]", word_delimiter_token="|")
-# processor = Wav2Vec2Processor(feature_extractor=feature_extractor, tokenizer=tokenizer)
-processor = Wav2Vec2Processor.from_pretrained(args.model_name)
-
-with torch.inference_mode():
-    waveform, sampling_rate = librosa.load(args.wav, sr=16000)
-    # waveform, _ = torchaudio.load(args.wav)
-    inputs = processor(
-        [waveform], sampling_rate=16_000, return_tensors="pt", padding=True
-    ).to(device)
-    # inputs = processor(
-    #    waveform[3:].to(device), sampling_rate=16_000, return_tensors="pt", padding=True
-    # ).to(device)
-
-    logits = model(inputs.input_values, attention_mask=inputs.attention_mask).logits
-    predicted_ids = torch.log_softmax(logits, dim=-1)  # torch.argmax(logits, dim=-1)
-    # prediction = processor.batch_decode(predicted_ids)
-    # emission = predicted_ids
-    emission = predicted_ids[0].cpu().detach()
-
-
-# FIXME: converted to tensor because it breaks later
-# waveform = torch.from_numpy(waveform)
-
-dictionary = load_dict_tokens()
-print(dictionary)
-print(transcript)
-tokens = [dictionary[c] for c in transcript]
-# print(list(zip(transcript, tokens)))
-
-plt.imshow(emission.T, aspect="auto")
-plt.colorbar()
-plt.title("Frame-wise class probability")
-plt.xlabel("Time")
-plt.ylabel("Labels")
-plt.autoscale()
-plt.show()
+def parse_arguments():
+    """helper script to parse arguments"""
+    parser = argparse.ArgumentParser(
+        description="Align a reference file and a corresponding wav file",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument(
+        "--model_name",
+        type=str,
+        default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
+        help="A hugging face pre-trained model (local or remote)."
+        "Alternative model: classla/wav2vec2-xls-r-parlaspeech-hr",
+    )
+    parser.add_argument(
+        "--no-cuda",
+        action="store_true",
+        default=False,
+        help="Use this flag to run on CPUs only, even if a GPU is available",
+    )
+    parser.add_argument(
+        "--sample-rate", "-sr", default=16000, help="The wav audio file sample rate"
+    )
+    parser.add_argument(
+        "--wav", type=str, help="the audio file that will be aligned",
+    )
+    parser.add_argument(
+        "--ref", type=str, help="The reference txt file with the transcription",
+    )
+    parser.add_argument(
+        "--align-folder",
+        type=str,
+        help="Path to a folder containing multiple .wav files "
+        "and their reference .txt files. All files will be aligned.",
+    )
+    parser.add_argument(
+        "--word-delimiter-reference",
+        default=" ",
+        help="The word delimiter token of the reference text.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        default="aligned_segments",
+        help="The output dir containing all word segments",
+    )
+    parser.add_argument(
+        "--show-plots-and-info",
+        action="store_true",
+        default=False,
+        help="Use this flag to show all plots and alignment details",
+    )
+    parser.add_argument(
+        "--save-segments",
+        action="store_true",
+        default=False,
+        help="Use this flag to save all word segments into individual .wav files",
+    )
+    return parser.parse_args()
 
 
 def get_trellis(emission, tokens, blank_id=0):
@@ -118,11 +91,15 @@ def get_trellis(emission, tokens, blank_id=0):
     num_frame = emission.size(0)
     num_tokens = len(tokens)
 
-    # Trellis has extra diemsions for both time axis and tokens.
+    # Trellis has extra dimensions for both time axis and tokens.
     # The extra dim for tokens represents <SoS> (start-of-sentence)
     # The extra dim for time axis is for simplification of the code.
-    trellis = torch.full((num_frame + 1, num_tokens + 1), -float("inf"))
-    trellis[:, 0] = 0
+    trellis = torch.empty((num_frame + 1, num_tokens + 1))
+    trellis[0, 0] = 0
+    trellis[1:, 0] = torch.cumsum(emission[:, 0], 0)
+    trellis[0, -num_tokens:] = -float("inf")
+    trellis[-num_tokens:, 0] = float("inf")
+
     for t in range(num_frame):
         trellis[t + 1, 1:] = torch.maximum(
             # Score for staying at the same token
@@ -133,14 +110,6 @@ def get_trellis(emission, tokens, blank_id=0):
     return trellis
 
 
-trellis = get_trellis(emission, tokens)
-
-plt.imshow(trellis[1:, 1:].T, origin="lower")
-plt.annotate("- Inf", (trellis.size(1) / 5, trellis.size(1) / 1.5))
-plt.colorbar()
-plt.show()
-
-
 @dataclass
 class Point:
     token_index: int
@@ -149,13 +118,12 @@ class Point:
 
 
 def backtrack(trellis, emission, tokens, blank_id=0):
-    # Note:
-    # j and t are indices for trellis, which has extra dimensions
-    # for time and tokens at the beginning.
-    # When refering to time frame index `T` in trellis,
-    # the corresponding index in emission is `T-1`.
-    # Similarly, when refering to token index `J` in trellis,
-    # the corresponding index in transcript is `J-1`.
+    """Note: j and t are indices for trellis, which has extra dimensions
+        for time and tokens at the beginning.
+        When refering to time frame index `T` in trellis,
+        the corresponding index in emission is `T-1`.
+        Similarly, when refering to token index `J` in trellis,
+        the corresponding index in transcript is `J-1`."""
     j = trellis.size(1) - 1
     t_start = torch.argmax(trellis[:, j]).item()
 
@@ -184,23 +152,14 @@ def backtrack(trellis, emission, tokens, blank_id=0):
     return path[::-1]
 
 
-path = backtrack(trellis, emission, tokens)
-print(path)
-
-
 def plot_trellis_with_path(trellis, path):
-    # To plot trellis with path, we take advantage of 'nan' value
+    """To plot trellis with path, we take advantage of 'nan' value"""
     trellis_with_path = trellis.clone()
-    for i, p in enumerate(path):
+    for p in path:
         trellis_with_path[p.time_index, p.token_index] = float("nan")
     plt.imshow(trellis_with_path[1:, 1:].T, origin="lower")
-
-
-plot_trellis_with_path(trellis, path)
-plt.title("The path found by backtracking")
-plt.show()
-
-# Merge the labels
+    plt.title("The path found by backtracking")
+    plt.show()
 
 
 @dataclass
@@ -237,16 +196,11 @@ def merge_repeats(path):
     return segments
 
 
-segments = merge_repeats(path)
-for seg in segments:
-    print(seg)
-
-
-def plot_trellis_with_segments(trellis, segments, transcript):
-    # To plot trellis with path, we take advantage of 'nan' value
+def plot_trellis_with_segments(trellis, segments, transcript, word_delimiter):
+    """To plot trellis with path, we take advantage of 'nan' value"""
     trellis_with_path = trellis.clone()
     for i, seg in enumerate(segments):
-        if seg.label != "|":
+        if seg.label != word_delimiter:
             trellis_with_path[seg.start + 1 : seg.end + 1, i + 1] = float("nan")
 
     fig, [ax1, ax2] = plt.subplots(2, 1, figsize=(16, 9.5))
@@ -255,14 +209,14 @@ def plot_trellis_with_segments(trellis, segments, transcript):
     ax1.set_xticks([])
 
     for i, seg in enumerate(segments):
-        if seg.label != "|":
+        if seg.label != word_delimiter:
             ax1.annotate(seg.label, (seg.start + 0.7, i + 0.3), weight="bold")
             ax1.annotate(f"{seg.score:.2f}", (seg.start - 0.3, i + 4.3))
 
     ax2.set_title("Label probability with and without repetation")
     xs, hs, ws = [], [], []
     for seg in segments:
-        if seg.label != "|":
+        if seg.label != word_delimiter:
             xs.append((seg.end + seg.start) / 2 + 0.4)
             hs.append(seg.score)
             ws.append(seg.end - seg.start)
@@ -272,7 +226,7 @@ def plot_trellis_with_segments(trellis, segments, transcript):
     xs, hs = [], []
     for p in path:
         label = transcript[p.token_index]
-        if label != "|":
+        if label != word_delimiter:
             xs.append(p.time_index + 1)
             hs.append(p.score)
 
@@ -280,18 +234,16 @@ def plot_trellis_with_segments(trellis, segments, transcript):
     ax2.axhline(0, color="black")
     ax2.set_xlim(ax1.get_xlim())
     ax2.set_ylim(-0.1, 1.1)
+    plt.tight_layout()
+    plt.show()
 
 
-plot_trellis_with_segments(trellis, segments, transcript)
-plt.tight_layout()
-plt.show()
-
-# Merge words
-def merge_words(segments, separator="|"):
+def merge_words(segments, word_delimiter):
+    """merge the words"""
     words = []
     i1, i2 = 0, 0
     while i1 < len(segments):
-        if i2 >= len(segments) or segments[i2].label == separator:
+        if i2 >= len(segments) or segments[i2].label == word_delimiter:
             if i1 != i2:
                 segs = segments[i1:i2]
                 word = "".join([seg.label for seg in segs])
@@ -308,15 +260,12 @@ def merge_words(segments, separator="|"):
     return words
 
 
-word_segments = merge_words(segments)
-for word in word_segments:
-    print(word)
-
-
-def plot_alignments(trellis, segments, word_segments, waveform):
+def plot_alignments(
+    trellis, segments, word_segments, waveform, word_delimiter_token, sample_rate=16000
+):
     trellis_with_path = trellis.clone()
     for i, seg in enumerate(segments):
-        if seg.label != "|":
+        if seg.label != word_delimiter_token:
             trellis_with_path[seg.start + 1 : seg.end + 1, i + 1] = float("nan")
 
     fig, [ax1, ax2] = plt.subplots(2, 1, figsize=(16, 9.5))
@@ -330,67 +279,208 @@ def plot_alignments(trellis, segments, word_segments, waveform):
         ax1.axvline(word.end - 0.5)
 
     for i, seg in enumerate(segments):
-        if seg.label != "|":
+        if seg.label != word_delimiter_token:
             ax1.annotate(seg.label, (seg.start, i + 0.3))
             ax1.annotate(f"{seg.score:.2f}", (seg.start, i + 4), fontsize=8)
 
     # The original waveform
-    # FIXME: waveform is 0.0 and it breaks!
-    if waveform == 0.0:
-        print("trellis size:", trellis.size())
-        waveform = torch.zeros(trellis.size())
-    print(waveform, trellis)
-
     ratio = waveform.size(0) / (trellis.size(0) - 1)
     ax2.plot(waveform)
     for word in word_segments:
-        x0 = ratio * word.start
-        x1 = ratio * word.end
-        ax2.axvspan(x0, x1, alpha=0.1, color="red")
-        ax2.annotate(f"{word.score:.2f}", (x0, 0.8))
+        w_onset = ratio * word.start
+        w_offset = ratio * word.end
+        ax2.axvspan(w_onset, w_offset, alpha=0.1, color="red")
+        ax2.annotate(f"{word.score:.2f}", (w_onset, 0.8))
 
     for seg in segments:
-        if seg.label != "|":
+        if seg.label != word_delimiter_token:
             ax2.annotate(seg.label, (seg.start * ratio, 0.9))
     xticks = ax2.get_xticks()
-    plt.xticks(xticks, xticks / args.sample_rate)
+    plt.xticks(xticks, xticks / sample_rate)
     ax2.set_xlabel("time [second]")
     ax2.set_yticks([])
     ax2.set_ylim(-1.0, 1.0)
     ax2.set_xlim(0, waveform.size(-1))
+    plt.show()
 
 
-# plot_alignments(
-#    trellis, segments, word_segments, waveform[0],
-# )
-# plt.show()
+def get_segment(word_segment, output_folder, save_segments, sample_rate=16000):
+    """Save the aligned segment and return its onset, offset and label"""
+    ratio = waveform.size(1) / (trellis.size(0) - 1)
+    w_onset = int(ratio * word_segment.start)
+    w_offset = int(ratio * word_segment.end)
+    filename = os.path.join(output_folder, f"{i}_{word_segment.label}.wav")
+    onset = round(w_onset / sample_rate, 3)
+    offset = round(w_offset / sample_rate, 3)
+    if save_segments:
+        print(
+            f"{word_segment.label} ({word_segment.score:.2f}): {onset} - {offset} sec"
+        )
+        segment = waveform[:, w_onset:w_offset]
+        torchaudio.save(filename, segment, sample_rate)
+    return (onset, offset, word_segment.label)
 
 
-def display_segment(i):
-    """Display the aligned segment.
-    A trick to embed the resulting audio to the generated file.
-    `IPython.display.Audio` has to be the last call in a cell,
-    and there should be only one call par cell."""
-    ratio = 1  # FIXME:waveform is 0.0 and it breaks!  waveform.size(1) / (trellis.size(0) - 1)
-    # print(waveform)
-    # print(type(waveform))
-    # ratio = waveform.size(1) / (trellis.size(0) - 1)
-    word = word_segments[i]
-    x0 = int(ratio * word.start)
-    x1 = int(ratio * word.end)
-    filename = f"aligned/{i}_{word.label}.wav"
-    # FIXME: this should work:
-    # torchaudio.save(filename, waveform[:, x0:x1], args.sample_rate)
-    # try instead:
-    new_waveform = torch.from_numpy(waveform)
-    ####torchaudio.save(filename, new_waveform[x0:x1], args.sample_rate)
-    print(
-        f"{word.label} ({word.score:.2f}): "
-        f"{x0 / args.sample_rate:.3f} - {x1 / args.sample_rate:.3f} sec, {x0} - {x1}"
+def get_emissions(processor, model, device, waveform):
+    """get the emissions"""
+    # the expected audio file is a 16kHz mono wav. If you use a stereo channel,
+    # the expected input is waveform[0, :] instead of waveform[:]
+    inputs = processor(
+        waveform[:], sampling_rate=16_000, return_tensors="pt", padding=True,
+    ).to(device)
+    with torch.inference_mode():
+        logits = model(
+            inputs.input_values,
+            attention_mask=inputs.attention_mask
+            if "attention_mask" in inputs
+            else None,
+        ).logits
+    return logits[0].cpu().detach()
+
+
+if __name__ == "__main__":
+    args = parse_arguments()
+
+    if not (
+        (args.ref and args.wav)
+        or (args.align_folder and os.path.isdir(args.align_folder))
+    ):
+        sys.exit(
+            "Please provide either a .wav file (--wav) and its reference .txt file "
+            " (--ref) or a folder (--align-folder) containing multiple audio and reference files."
+        )
+
+    device = torch.device(
+        "cpu" if (args.no_cuda or not torch.cuda.is_available()) else "cuda"
     )
-    return filename  # IPython.display.Audio(filename)
 
+    # make sure that the output folder (where will we store the alignments) exists
+    os.makedirs(args.output_dir, exist_ok=True)
 
-# Generate the audio for each segment
-for i in range(transcript.count("|") + 1):
-    display_segment(i)
+    local_model_name = args.model_name
+    if os.path.isdir(local_model_name):
+        suffix = [i for i in os.listdir(local_model_name) if i.startswith("checkpoint")]
+        if suffix:
+            # if there are multiple, get the last checkpoint (sorted by name/num)
+            local_model_name = os.path.join(local_model_name, sorted(suffix)[-1])
+            print("Using checkpoint:", local_model_name)
+    model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(device)
+    processor = Wav2Vec2Processor.from_pretrained(args.model_name)
+
+    normalized_ref = []
+    paths = []
+    if args.align_folder:
+        audio_paths = Path(args.align_folder).rglob("*.[wm][ap][v3]")  # wav or mp3
+        for audio_fname in audio_paths:
+            reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
+            # proceed only if there's a reference file as well
+            if os.path.isfile(reference_fname):
+                # load and normalize the reference file
+                normalized_ref.append(
+                    normalize_txt(reference_fname, do_lowercase=False)
+                )
+                paths.append(audio_fname)
+    else:
+        # otherwise just append the single example provided
+        paths.append(args.wav)
+        # load and normalize the reference file
+        normalized_ref.append(normalize_txt(args.ref, do_lowercase=False))
+
+    # iterate through the audio-reference pairs and align
+    for transcript, audio_file in zip(normalized_ref, paths):
+        # the output filename is in the following format: alignments_[audio_file_name_stem].txt
+        alignments_filename = os.path.join(
+            args.output_dir, f"alignments_{Path(audio_file).stem}.txt"
+        )
+        if os.path.exists(alignments_filename):
+            print(f"{alignments_filename} already exists; will skip alignment.")
+            continue
+
+        # convert transcript string to tokens
+        with processor.as_target_processor():
+            tokens = processor(transcript).input_ids
+
+        # load wav file
+        waveform, _ = torchaudio.load(audio_file)
+        try:
+            emission = get_emissions(processor, model, device, waveform.squeeze())
+        except RuntimeError as e:
+            torch.cuda.empty_cache()
+            # we get CUDA mem error for these large audio files, skip them for now
+            print(f"CUDA mem issue, run on CPU: {audio_file}")
+            continue
+
+        predicted_transcript = processor.batch_decode(emission)
+
+        if args.show_plots_and_info:
+            plt.imshow(emission.T, aspect="auto")
+            plt.colorbar()
+            plt.title("Frame-wise class probability")
+            plt.xlabel("Time")
+            plt.ylabel("Labels")
+            plt.autoscale()
+            plt.show()
+
+        trellis = get_trellis(emission, tokens)
+
+        if args.show_plots_and_info:
+            # visualize the path. This should show a trace of high prob. crossing the matrix
+            plt.imshow(trellis[1:, 1:].T, origin="lower")
+            plt.annotate("- Inf", (trellis.size(1) / 5, trellis.size(1) / 1.5))
+            plt.colorbar()
+            plt.show()
+
+        # traverse the trellis following the elements with high probability (backtrack)
+        path = backtrack(trellis, emission, tokens)
+        if args.show_plots_and_info:
+            for p in path:
+                print(p)
+
+        plot_trellis_with_path(trellis, path)
+
+        # Merge the labels
+        segments = merge_repeats(path)
+        if args.show_plots_and_info:
+            for seg in segments:
+                print(seg)
+
+            plot_trellis_with_segments(
+                trellis,
+                segments,
+                transcript,
+                word_delimiter=args.word_delimiter_reference,
+            )
+
+        word_segments = merge_words(
+            segments, word_delimiter=args.word_delimiter_reference
+        )
+        if args.show_plots_and_info:
+            for word in word_segments:
+                print(word)
+
+        if args.show_plots_and_info:
+            plot_alignments(
+                trellis,
+                segments,
+                word_segments,
+                waveform[0],
+                args.word_delimiter_reference,
+            )
+
+        # Write the alignments to a csv file and (optionally) generate audio files for each segment
+        alignments = []
+        for i in range(transcript.count(args.word_delimiter_reference) + 1):
+            alignments.append(
+                get_segment(
+                    word_segment=word_segments[i],
+                    output_folder=args.output_dir,
+                    save_segments=args.save_segments,
+                    sample_rate=16000,
+                )
+            )
+
+        with open(alignments_filename, "w", encoding="utf-8") as fhandler:
+            write = csv.writer(fhandler, delimiter="\t")
+
+            write.writerow(["onset", "offset", "word"])  # header
+            write.writerows(alignments)

@@ -5,32 +5,46 @@ Script to evaluate audio files using a transformer model
 import argparse
 import csv
 import os
+import sys
 from pathlib import Path
+
+if "CUDA_VISIBLE_DEVICES" not in os.environ:
+    # it's important that this is set BEFORE pytorch/transformers are imported
+
+    print("Setting CUDA device to 0")
+    os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 
 import librosa
 import torch
+from datasets import load_dataset
 from jiwer import cer, wer
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
 from text_normalizer import normalize_txt
 
 
-def show_percentage(error_rate):
-    """ Helper function that rounds up the WER, CER percentages """
-    return round(error_rate * 100, 2)
+def show_percentage(error_rate, dec_point=2):
+    """Helper function that rounds up the WER, CER percentages"""
+    return round(error_rate * 100, dec_point)
 
 
 def compute_metrics(references, transcriptions, results_fname, audio_fnames=None):
-    """ Computes WER and CER metrics given a reference (ground truth)
+    """Computes WER and CER metrics given a reference (ground truth)
     and a transcription (prediction)
     @references: ground truth list
     @transcriptions: predictions list
     @results_fname: csv file in which the resutls will be saved
-    @audio_fnames: a list with the corresponding audio file names. """
+    @audio_fnames: a list with the corresponding audio file names."""
     wer_result = wer(truth=references, hypothesis=transcriptions)
-    print("Total WER:", show_percentage(wer_result))
+    cer_result = cer(truth=references, hypothesis=transcriptions)
+    print(
+        "Total WER:",
+        show_percentage(wer_result),
+        "Total CER:",
+        show_percentage(cer_result),
+    )
 
-    with open(results_fname, "w", encoding="UTF8") as fhandler:
+    with open(results_fname, "w", encoding="UTF-8") as fhandler:
         writer = csv.writer(fhandler, quoting=csv.QUOTE_NONNUMERIC)
         # write header
         writer.writerow(["file_name", "reference", "transcription", "wer", "cer"])
@@ -42,7 +56,6 @@ def compute_metrics(references, transcriptions, results_fname, audio_fnames=None
             tmp_wer = show_percentage(wer(truth=reference, hypothesis=prediction))
             tmp_cer = show_percentage(cer(truth=reference, hypothesis=prediction))
             fname = audio_fnames[idx - 1] if audio_fnames is not None else ""
-            print(f"{idx}) WER: {tmp_wer} and CER: {tmp_cer} {fname}")
             writer.writerow([fname, reference, prediction, tmp_wer, tmp_cer])
 
 
@@ -53,19 +66,29 @@ class TextToSpeechEvaluation:
     """
 
     def __init__(self, model_name, use_cuda=False):
-        """ Load model and processor """
+        """Load model and processor"""
         # load one of the hugging face models
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() and use_cuda else "cpu"
         )
-        self.model = Wav2Vec2ForCTC.from_pretrained(model_name).to(self.device)
+        local_model_name = model_name
+        if os.path.isdir(local_model_name):
+            suffix = [
+                i for i in os.listdir(local_model_name) if i.startswith("checkpoint")
+            ]
+            if suffix:
+                # if there are multiple, get the last checkpoint
+                local_model_name = os.path.join(local_model_name, sorted(suffix)[-1])
+                print("Using checkpoint:", local_model_name)
+        self.model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(self.device)
+        # the tokenizer configs, on the other hand, are not inside the checkpoint
         self.processor = Wav2Vec2Processor.from_pretrained(model_name)
 
     def transcribe(self, speech_array):
-        """ transcribe an audio array """
+        """transcribe an audio array"""
         inputs = self.processor(
-            [speech_array], sampling_rate=16_000, return_tensors="pt", padding=True,
-        )  # .to("cuda")
+            [speech_array], sampling_rate=16_000, return_tensors="pt"  # , padding=True
+        ).to(self.device)
         with torch.no_grad():
             logits = self.model(
                 inputs.input_values,
@@ -75,9 +98,9 @@ class TextToSpeechEvaluation:
             ).logits
 
         predicted_ids = torch.argmax(logits, dim=-1)
-        return self.processor.batch_decode(predicted_ids), inputs.input_values
+        return self.processor.batch_decode(predicted_ids)
 
-    def evaluate_dir(self, audio_dir, results_filename, fine_tune=False):
+    def evaluate_dir(self, audio_dir, results_filename):
         """
         Collect all fnames from a dir (assuming that .mp3 and .wav are the only allowed file types)
         Transcribe them and compute the WER/CER metrics
@@ -92,64 +115,67 @@ class TextToSpeechEvaluation:
             if os.path.isfile(reference_fname):
                 audio_files.append(audio_fname)
                 speech_array, _ = librosa.load(audio_fname, sr=16000)
-                current_transcript, input_values = self.transcribe(speech_array)
-                transcriptions += current_transcript
+                transcriptions += self.transcribe(speech_array)
 
                 # normalize the reference file
                 references.append(normalize_txt(reference_fname))
-
-                if fine_tune:
-                    # encode labels
-                    with self.processor.as_target_processor():
-                        labels = self.processor(
-                            references[-1], return_tensors="pt"
-                        ).input_ids
-
-                    # compute loss by passing labels
-                    loss = self.model(input_values, labels=labels).loss
-                    loss.backward()
             else:
                 print(
                     f"Missing reference file ({reference_fname}). Will exclude audio file \
                     ({audio_fname.name}) from the evaluation."
                 )
 
-        if fine_tune:
-            torch.save(self.model.state_dict(), "xlsr_finetuned")
-
         compute_metrics(references, transcriptions, results_filename, audio_files)
+
+    def evaluate_dataset(self, dataset_name, results_filename):
+        """
+        Load a dataset containing paths to audio files and their normalized reference
+        Transcribe them and compute the WER/CER metrics
+        """
+        # load the test set in the following manner, otherwise it'll be regarded a training split
+        data_file = {"test": dataset_name}
+        dataset = load_dataset("csv", data_files=data_file)["test"]
+
+        transcriptions = []
+        for audio_fname in dataset["path"]:
+            speech_array, _ = librosa.load(audio_fname, sr=16000)
+            transcriptions += self.transcribe(speech_array)
+
+        compute_metrics(
+            references=dataset["sentence"],
+            transcriptions=transcriptions,
+            results_fname=results_filename,
+            audio_fnames=dataset["path"],
+        )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Script to evaluate audio files using a transformer model"
+        description="Script to evaluate audio files using a transformer model",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "--audio_path",
-        "-a",
-        help="Path to audio files and their transcription",
-        type=str,
-        required=True,
+        "--audio-path", "-a", help="Path to audio files and their transcription",
+    )
+    parser.add_argument(
+        "--dataset-name",
+        help="The file name of the .csv dataset containing the \
+            normalized reference text and the audio file path",
     )
     parser.add_argument(
         "--model",
         "-m",
         help="Name of the transformer model",
-        type=str,
         default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
     )
     parser.add_argument(
-        "--fine-tune",
-        "-ft",
-        help="Whether to fine-tune the model",
+        "--no-cuda",
+        help="Whether to use the CPU only",
         default=False,
         action="store_true",
     )
     parser.add_argument(
-        "--cuda", help="Whether to use the GPU", default=False, action="store_true",
-    )
-    parser.add_argument(
-        "--results_fname",
+        "--results-fname",
         help="Name of csv file in which the evaluation results will be stored",
         default="results.csv",
     )
@@ -162,9 +188,17 @@ if __name__ == "__main__":
     # 4. facebook/wav2vec2-base-960h: generic wav2vec model (terrible for pomak)
     args = parser.parse_args()
 
-    asr_eval = TextToSpeechEvaluation(model_name=args.model, use_cuda=args.cuda)
-    asr_eval.evaluate_dir(
-        audio_dir=args.audio_path,
-        results_filename=args.results_fname,
-        fine_tune=args.fine_tune,
-    )
+    asr_eval = TextToSpeechEvaluation(model_name=args.model, use_cuda=not args.no_cuda)
+    if not (args.audio_path or args.dataset_name):
+        sys.exit(
+            "You need to either provide a dataset (--dataset-name) or a path to a \
+            directory containing .wav and .txt reference files (--audio-path"
+        )
+    if args.audio_path:
+        asr_eval.evaluate_dir(
+            audio_dir=args.audio_path, results_filename=args.results_fname
+        )
+    elif args.dataset_name:
+        asr_eval.evaluate_dataset(
+            dataset_name=args.dataset_name, results_filename=args.results_fname
+        )

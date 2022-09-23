@@ -1,38 +1,376 @@
 """
-Fine-tune a wav2vec model on pomak
+Fine-tune a wav2vec model on pomak data.
+This script is based on the following two tutorials:
+- https://colab.research.google.com/github/patrickvonplaten/notebooks/blob/master/Fine_Tune_XLSR_Wav2Vec2_on_Turkish_ASR_with_%F0%9F%A4%97_Transformers.ipynb
+- https://huggingface.co/comodoro/wav2vec2-xls-r-300m-west-slavic-cv8/tree/main
 """
 import argparse
 import itertools
-from pathlib import Path
+import json
+import os
+import sys
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Union
 
-from text_normalizer import normalize_txt
+if "CUDA_VISIBLE_DEVICES" not in os.environ:
+    # it's important that this is set BEFORE pytorch/transformers are imported
 
-parser = argparse.ArgumentParser("Script to fine-tune a wav2vec model")
+    print("Setting CUDA device to 0")
+    os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 
-parser.add_argument(
-    "--corpus_path",
-    type=str,
-    help="All the txt reference files of the corpus",
-    default="/data/scratch/filotis/studio/",
+import librosa
+import numpy as np
+import torch
+from datasets import load_dataset
+from jiwer import cer, wer
+from transformers import (
+    Trainer,
+    TrainingArguments,
+    Wav2Vec2CTCTokenizer,
+    Wav2Vec2FeatureExtractor,
+    Wav2Vec2ForCTC,
+    Wav2Vec2Processor,
 )
-args = parser.parse_args()
 
 
-def collect_references_from_path(reference_path):
+class Wav2VecFineTuner:
+    """class with helper scripts to allow fine-tuning of a wav2vec model"""
+
+    def __init__(
+        self,
+        vocab_json_file,
+        word_delimiter_token,
+        pretrained_model,
+        output_model_name,
+        no_cuda,
+    ):
+        tokenizer = Wav2Vec2CTCTokenizer(
+            vocab_json_file,
+            unk_token="[UNK]",
+            pad_token="[PAD]",
+            word_delimiter_token=word_delimiter_token,
+        )
+
+        # feature_size: Speech models take a sequence of feature vectors as an input. While the
+        #               length of this sequence obviously varies, the feature size should not. Here,
+        #               feature size is 1 bc the model was trained on the raw speech signal
+        # padding_value: For batched inference, shorter inputs are padded with a specific value
+        # do_normalize: Whether the input should be *zero-mean-unit-variance* normalized or not.
+        #               Usually, speech models perform better when normalizing the input
+        # return_attention_mask: Whether the model should make use of an attention_mask for batched
+        #                        inference. XLSR-Wav2Vec2 models should use the attention_mask
+        feature_extractor = Wav2Vec2FeatureExtractor(
+            feature_size=1,
+            sampling_rate=16000,
+            padding_value=0.0,
+            do_normalize=True,
+            return_attention_mask=True,
+        )
+
+        self.processor = Wav2Vec2Processor(
+            feature_extractor=feature_extractor, tokenizer=tokenizer
+        )
+        self.processor.save_pretrained(os.path.basename(output_model_name))
+
+        # do not set the specific cuda device here; use CUDA_VISIBLE_DEVICES instead
+        self.device = torch.device(
+            "cpu" if (args.no_cuda or not torch.cuda.is_available()) else "cuda"
+        )
+        if self.device != "cpu":
+            # empty cache memory, I've encountered GPU mem issues due to fragmentation
+            torch.cuda.empty_cache()
+
+        # normpath returns only the model name (which is the local path) out of the full name, e.g.,
+        # "wav2vec2-large-slavic-parlaspeech-hr" instead of
+        # "classla/wav2vec2-large-slavic-parlaspeech-hr"
+        local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
+        if not os.path.isfile(f"{local_pretrained}/pytorch_model.bin"):
+            sys.exit(
+                "Please make sure you have downloaded the pre-trained model locally by running "
+                f"the following command: git clone https://huggingface.co/{pretrained_model} \n"
+                "If the model is not downloaded correctly, you may need to install "
+                "Git Large File Storage (LFS) as well: git lfs install"
+            )
+        state_dict = torch.load(
+            f"{local_pretrained}/pytorch_model.bin", map_location="cpu"
+        )
+        # the vocab size doesn't (always) match the original model;
+        # remove the old LM head manually to initialise a new one
+        # otherwise you'll get a size mismatch for lm_head.bias for the new vocabulary size
+        state_dict.pop("lm_head.weight")
+        state_dict.pop("lm_head.bias")
+
+        # We might need to adapt some hyperparams, esp. dropout values. Current values
+        # (dropout rate, layer dropout, learning rate) are based on https://arxiv.org/abs/1904.08779
+        # pad_token_id: the model's and CTC's blank token.
+        # To save GPU mem, enable PyTorch's gradient checkpointing and set loss reduction to "mean"
+        self.model = Wav2Vec2ForCTC.from_pretrained(
+            local_pretrained,
+            attention_dropout=0.1,
+            hidden_dropout=0.1,
+            feat_proj_dropout=0.0,
+            mask_time_prob=0.05,
+            layerdrop=0.1,
+            ctc_loss_reduction="mean",
+            pad_token_id=self.processor.tokenizer.pad_token_id,
+            state_dict=state_dict,  # added due to different vocab size
+            vocab_size=len(self.processor.tokenizer),
+        ).to(self.device)
+        del state_dict  # no longer needed
+
+        self.model.freeze_feature_encoder()
+        self.model.gradient_checkpointing_enable()
+
+        # set training params
+        self.training_args = TrainingArguments(
+            output_dir=args.output_model,
+            group_by_length=True,
+            per_device_train_batch_size=8,
+            per_device_eval_batch_size=8,
+            gradient_accumulation_steps=2,
+            gradient_checkpointing=True,  # to save GPU mem
+            eval_accumulation_steps=4,
+            evaluation_strategy="epoch",  # or steps
+            save_steps=100,
+            eval_steps=100,
+            num_train_epochs=100,  # was: 30
+            fp16=False,  # set to False to save mem # not no_cuda,  # can only use with CUDA
+            logging_steps=200,  # was: 10
+            learning_rate=1e-3,  # was: 3e-4,
+            warmup_steps=500,
+            save_total_limit=2,
+            no_cuda=no_cuda,  # added
+            optim="adamw_torch",  # added because the default ("adamw_hf") throws a warning
+        )
+
+    def prepare_dataset(self, batch, sampling_rate=16000):
+        """prepares the input values and labels for training"""
+        # At first I loaded the wav file in a numpy array in the dataset.
+        # However, we still need to load it because it's stored as a string in the csv file
+        # batch['array'] = np.frombuffer(f"{batch['array']}".encode(), dtype=np.float16)
+        # So the alternative is to load the file here.
+        batch["array"], _ = librosa.load(batch["path"], sr=sampling_rate)
+
+        batch["input_values"] = self.processor(
+            batch["array"], sampling_rate=sampling_rate
+        ).input_values[0]
+
+        with self.processor.as_target_processor():
+            batch["labels"] = self.processor(batch["sentence"]).input_ids
+        return batch
+
+    def compute_metrics(self, pred):
+        """compute WER"""
+        pred_logits = pred.predictions
+        pred_ids = np.argmax(pred_logits, axis=-1)
+
+        pred.label_ids[pred.label_ids == -100] = self.processor.tokenizer.pad_token_id
+
+        pred_str = self.processor.batch_decode(pred_ids)
+        # we do not want to group tokens when computing the metrics
+        label_str = self.processor.batch_decode(pred.label_ids, group_tokens=False)
+
+        wer_result = wer(truth=label_str, hypothesis=pred_str)
+        cer_result = cer(truth=label_str, hypothesis=pred_str)
+        return {"wer": wer_result, "cer": cer_result}
+
+    def train_model(self, training_set, test_set, use_padding=True):
+        """start model training/fine-tuning"""
+        trainer = Trainer(
+            model=self.model,
+            data_collator=DataCollatorCTCWithPadding(
+                processor=self.processor, padding=use_padding
+            ),
+            args=self.training_args,
+            compute_metrics=self.compute_metrics,
+            train_dataset=training_set,
+            eval_dataset=test_set,
+            tokenizer=self.processor.feature_extractor,
+        )
+        trainer.train()
+
+
+def parse_arguments():
+    """helper script to parse command line arguments"""
+    parser = argparse.ArgumentParser(
+        "Script to fine-tune a wav2vec model",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+
+    parser.add_argument(
+        "--pretrained-model",
+        # default="facebook/wav2vec2-large-xlsr-53",
+        default="classla/wav2vec2-large-slavic-parlaspeech-hr",
+        help="The model that will be fine-tuned",
+    )
+    parser.add_argument(
+        "--output-model",
+        default="./wav2vec2-pomak-demo",
+        help="The name of the resulting fine-tuned model",
+    )
+    parser.add_argument(
+        "--vocab-json-file",
+        default="vocab.json",
+        help="The name of the vocabulary output file.",
+    )
+    parser.add_argument(
+        "--word-delimiter-token",
+        default="|",
+        help="The token separating words in the model. The default is a pipe instead of "
+        "a space to make it more visible",
+    )
+    parser.add_argument(
+        "--training-dataset-name",
+        help="The file name of the .csv training dataset containing the "
+        "normalized reference text and the audio file path",
+        required=True,
+    )
+    parser.add_argument(
+        "--test-dataset-name",
+        help="The file name of the .csv test dataset containing the "
+        "normalized reference text and the audio file path",
+        required=True,
+    )
+    parser.add_argument(
+        "--no-cuda",
+        help="Whether to use the CPU only",
+        default=False,
+        action="store_true",
+    )
+
+    return parser.parse_args()
+
+
+def create_vocab_dict(references, word_delimiter, vocab_fname):
+    """prepares the vocab.json file and the labels based on the reference files"""
+    alphabet_characters = list(itertools.chain(*list(references)))
+    # ignore the word delimiter for now, we'll add it at the very beginning
+    sorted_labels = [
+        x
+        for x in sorted(set(alphabet_characters))
+        if x not in [" ", word_delimiter]
+    ]
+    # add the word delimiter at the beginning
+    sorted_labels.insert(0, word_delimiter)
+    vocab_dict = {c: i for i, c in enumerate(sorted_labels)}
+    # add UNK(ownn) and PAD(ding) characters
+    vocab_dict["[UNK]"] = len(vocab_dict)
+    vocab_dict["[PAD]"] = len(vocab_dict)
+
+    # save dict to file
+    with open(vocab_fname, "w", encoding="utf-8") as vocab_file:
+        json.dump(vocab_dict, vocab_file)
+
+
+@dataclass
+class DataCollatorCTCWithPadding:
     """
-    Helper function that loops through a directory and looks for
-    reference txt files. It returns a list of all normalized text
-    @txt_path: path to reference files
+    Data collator that will dynamically pad the inputs received.
+    Args:
+        processor (:class:`~transformers.Wav2Vec2Processor`)
+            The processor used for proccessing the data.
+        padding (:obj:`bool`, :obj:`str` or :
+            class:`~transformers.tokenization_utils_base.PaddingStrategy`, `optional`,
+        defaults to :obj:`True`):
+            Select a strategy to pad the returned sequences (according to the model's padding
+            side and padding index)
+            among:
+            * :obj:`True` or :obj:`'longest'`: Pad to the longest sequence in the batch
+                    (or no padding if only a single
+              sequence if provided).
+            * :obj:`'max_length'`: Pad to a maximum length specified with the argument
+                    :obj:`max_length` or to the maximum acceptable input length for the
+                    model if that argument is not provided.
+            * :obj:`False` or :obj:`'do_not_pad'` (default): No padding (i.e., can output
+                a batch with sequences of different lengths).
+        max_length (:obj:`int`, `optional`):
+            Maximum length of the ``input_values`` of the returned list and
+            optionally padding length (see above).
+        max_length_labels (:obj:`int`, `optional`):
+            Maximum length of the ``labels`` returned list and
+            optionally padding length (see above).
+        pad_to_multiple_of (:obj:`int`, `optional`):
+            If set will pad the sequence to a multiple of the provided value.
+            This is especially useful to enable the use of Tensor Cores on NVIDIA
+            hardware with compute capability >= 7.5 (Volta).
     """
-    ref_list = []
-    reference_files = Path(reference_path).rglob("*.txt")
-    for ref in reference_files:
-        ref_list.append(normalize_txt(txt_path=ref))
-    return ref_list
+
+    processor: Wav2Vec2Processor
+    padding: Union[bool, str] = True
+    max_length: Optional[int] = None
+    max_length_labels: Optional[int] = None
+    pad_to_multiple_of: Optional[int] = None
+    pad_to_multiple_of_labels: Optional[int] = None
+
+    def __call__(
+        self, features: List[Dict[str, Union[List[int], torch.Tensor]]]
+    ) -> Dict[str, torch.Tensor]:
+        # split inputs and labels since they have to be of different lenghts and need
+        # different padding methods
+        input_features = [
+            {"input_values": feature["input_values"]} for feature in features
+        ]
+        label_features = [{"input_ids": feature["labels"]} for feature in features]
+
+        batch = self.processor.pad(
+            input_features,
+            padding=self.padding,
+            max_length=self.max_length,
+            pad_to_multiple_of=self.pad_to_multiple_of,
+            return_tensors="pt",
+        )
+        with self.processor.as_target_processor():
+            labels_batch = self.processor.pad(
+                label_features,
+                padding=self.padding,
+                max_length=self.max_length_labels,
+                pad_to_multiple_of=self.pad_to_multiple_of_labels,
+                return_tensors="pt",
+            )
+
+        # replace padding with -100 to ignore loss correctly
+        labels = labels_batch["input_ids"].masked_fill(
+            labels_batch.attention_mask.ne(1), -100
+        )
+
+        batch["labels"] = labels
+        return batch
 
 
-references = collect_references_from_path(reference_path=args.corpus_path)
+if __name__ == "__main__":
+    args = parse_arguments()
 
-alphabet_characters = list(references)
-labels = set(list(itertools.chain(*alphabet_characters)))
-dictionary = {c: i for i, c in enumerate(labels)}
+    # load training and test datasets
+    data_files = {"train": args.training_dataset_name, "test": args.test_dataset_name}
+    dataset = load_dataset("csv", data_files=data_files)
+
+    training_dataset = dataset["train"]
+    test_dataset = dataset["test"]
+
+    # create the vocab.json file
+    create_vocab_dict(
+        references=training_dataset["sentence"],
+        word_delimiter=args.word_delimiter_token,
+        vocab_fname=args.vocab_json_file,
+    )
+
+    ft_trainer = Wav2VecFineTuner(
+        vocab_json_file=args.vocab_json_file,
+        word_delimiter_token=args.word_delimiter_token,
+        pretrained_model=args.pretrained_model,
+        output_model_name=args.output_model,
+        no_cuda=args.no_cuda,
+    )
+
+    # the following pre-processing is using multi-processing but is non-batched.
+    # To use batched, change prepare_dataset() to load
+    # the wav files in batches and add batched=True, batch_size=16 arguments to map()
+    training_dataset = training_dataset.map(ft_trainer.prepare_dataset)
+    test_dataset = test_dataset.map(ft_trainer.prepare_dataset)
+
+    # remove redundant columns
+    training_dataset = training_dataset.remove_columns(["array", "path", "sentence"])
+    test_dataset = test_dataset.remove_columns(["array", "path", "sentence"])
+
+    # start training
+    ft_trainer.train_model(training_set=training_dataset, test_set=test_dataset)
