@@ -10,7 +10,15 @@ from text_normalizer import normalize_txt
 
 
 def create_dataset_csv(
-    corpus_path, dataset_name, duration_threshold, split_training_fraction, seed=42
+    corpus_path,
+    dataset_name,
+    duration_threshold,
+    split_training_fraction,
+    seed,
+    preprocess,
+    do_lowercase,
+    encoding,
+    lang_code,
 ):
     """Create a csv containing the normalized reference and the speech arrays.
     @corpus_path: the path containing wav/mp3 files and their reference txt files
@@ -28,7 +36,18 @@ def create_dataset_csv(
         reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
         # proceed only if there's a reference file as well
         if os.path.isfile(reference_fname):
-            normalized_text = normalize_txt(reference_fname)
+            if not preprocess:
+                # in some cases, the transcription is already pre-processed; just load it as is.
+                with open(reference_fname, "r", encoding=encoding) as file:
+                    normalized_text = file.read().replace("\n", " ")
+            else:
+                normalized_text = normalize_txt(
+                    txt_path=reference_fname,
+                    do_lowercase=do_lowercase,
+                    encoding=encoding,
+                    lang_code=lang_code,
+                )
+
             if normalized_text:
                 # make sure that the normalized text contains words
                 normalized_ref.append(normalized_text)
@@ -64,9 +83,9 @@ def parse_arguments():
     )
     parser.add_argument(
         "--dataset-name",
-        default="pomak_dataset.csv",
         help="The csv name of the output dataset. If used together with --split-training-fraction, \
             the prefix 'test' and 'training' will be added to the name.",
+        required=True,
     )
     parser.add_argument(
         "--cutoff-duration",
@@ -89,6 +108,32 @@ def parse_arguments():
         help="This is used for reproducability together with the training \
             fraction when splitting into training and test sets",
     )
+    parser.add_argument(
+        "--encoding",
+        help="Text file encoding. Use utf-8-sig for pomak, or utf-8 for other languages",
+        default="utf-8-sig",
+    )
+    parser.add_argument(
+        "--lang-code",
+        help="Language code; it is mainly needed for number/date conversion.",
+        default="pk",
+    )
+    parser.add_argument(
+        "--no-preprocessing",
+        dest="preprocess",
+        action="store_false",
+        default=True,
+        help="Use this flag if the transcript is already preprocessed. The destination value is "
+        "'preprocess' which, by default, is set to True.",
+    )
+    parser.add_argument(
+        "--no-lowercasing",
+        dest="lowercase",
+        action="store_false",
+        default=True,
+        help="Use this flag to disable text lowercasing when pre-processing. The destination value "
+        "is 'lowercase' which, by default, is set to True.",
+    )
     return parser.parse_args()
 
 
@@ -102,4 +147,8 @@ if __name__ == "__main__":
         duration_threshold=args.cutoff_duration,
         split_training_fraction=args.split_training_fraction,
         seed=args.seed,
+        preprocess=args.preprocess,
+        do_lowercase=args.lowercase,
+        encoding=args.encoding,
+        lang_code=args.lang_code,
     )

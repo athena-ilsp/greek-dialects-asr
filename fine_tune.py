@@ -237,7 +237,6 @@ def parse_arguments():
         default=False,
         action="store_true",
     )
-
     return parser.parse_args()
 
 
@@ -246,9 +245,7 @@ def create_vocab_dict(references, word_delimiter, vocab_fname):
     alphabet_characters = list(itertools.chain(*list(references)))
     # ignore the word delimiter for now, we'll add it at the very beginning
     sorted_labels = [
-        x
-        for x in sorted(set(alphabet_characters))
-        if x not in [" ", word_delimiter]
+        x for x in sorted(set(alphabet_characters)) if x not in [" ", word_delimiter]
     ]
     # add the word delimiter at the beginning
     sorted_labels.insert(0, word_delimiter)

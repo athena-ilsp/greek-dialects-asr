@@ -10,10 +10,11 @@ Given a path that contains the audio files (.wav or .mp3) and the corresponding 
 
 ```
 usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model [-h] 
---corpus-dir CORPUS_DIR
-[--dataset-name DATASET_NAME]
+--corpus-dir CORPUS_DIR --dataset-name DATASET_NAME
 [--split-training-fraction SPLIT_TRAINING_FRACTION]
 [--seed SEED]
+[--encoding ENCODING] [--lang-code LANG_CODE] [--no-preprocessing]
+[--no-lowercasing]
 
 optional arguments:
   -h, --help            show this help message and exit
@@ -22,11 +23,25 @@ optional arguments:
                         (default: None)
   --dataset-name DATASET_NAME
                         The csv name of the output dataset. If used together with --split-training-fraction, the prefix 'test' and 'training' will be added to the name.
-                        (default: pomak_dataset.csv)
+                        (default: None)
   --split-training-fraction SPLIT_TRAINING_FRACTION
-                        To split the dataset into training and test datasets, choose a fraction for the training set split. If you don't want to split the dataset at all,
-                        leave the default '1.0' for the training fraction. (default: 1.0)
-  --seed SEED           This is used for reproducability together with the training fraction when splitting into training and test sets (default: 42)
+                        To split the dataset into training and test datasets,
+                        choose a fraction for the training set split. If you
+                        don't want to split the dataset at all, leave the
+                        default '1.0' for the training fraction. (default:
+                        1.0)
+  --seed SEED           This is used for reproducability together with the
+                        training fraction when splitting into training and
+                        test sets (default: 42)
+  --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak, or utf-8
+                        for other languages (default: utf-8-sig)
+  --lang-code LANG_CODE
+                        Language code; it is mainly needed for number/date
+                        conversion. (default: pk)
+  --no-preprocessing    Use this flag if the transcript is already preprocessed. The destination value is 
+                        'preprocess' which, by default, is set to True. (default: True)
+  --no-lowercasing      Use this flag to disable text lowercasing when pre-processing. The destination value is 
+                        'lowercase' which, by default, is set to True. (default: True)
 ```
 
 For instance:
@@ -55,6 +70,28 @@ i dal je rábato i dečǿmne mu,/data/scratch/filotis/audio_segments/16000/R_25_
 
 In case the GPU cannot handle large audio segments when fine-tuning, you can add a duration cut-off threshold to only include audio segments that have a maximum duration (in seconds).
 To add this option, use the `--cutoff-duration` flag. For instance, `--cutoff-duration 25` will exclude from the dataset audio segments that are longer than 25".
+
+# How to create a dataset in other languages:
+
+Some pre-processing steps that have to do with number/date processing are Pomak-specific at the moment. To use with a new language, make sure:
+
+- You provide a new language code, e.g., `el` for greek: `--lang-code el`
+- You provide the correct transcription file encoding (usually utf-8: `--encoding utf-8`)
+
+Additionally, you might need to edit `text_normalizer.py`:
+1. If you are interested in date conversion, add your language code to the `MONTHS` dict.
+2. If you are interested in number conversion, make sure your language code exists under the `num2words` folder (e.g., `lang_EN.py` for English.). If it doesn't exist, you will need to create a new file and edit it according to the language rules. If the text normalizer script doesn't find the corresponding file, it will throw a warning letting you know that the numbers will *not* be converted.
+3. If you want to simplify an alphabet (e.g., `ü -> u`, edit the `CHARS` dict)
+
+Currently, the following characters are being removed during pre-processing:
+
+```
+[\[\,\?\.\!\-\;\:\/\"\“\„\%\”\�\–'\`\«\»\(\)\—\’\…\³'̌\•\]]
+```
+
+If you want to remove more characters (e.g., the hashtag), add it to `chars_to_ignore`.
+
+If your transcription files have been preprocessed already, use the `--no-preprocessing` flag and they will be loaded as is.
 
 ## Fine-tune a model
 
