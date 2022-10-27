@@ -59,7 +59,7 @@ def compute_metrics(references, transcriptions, results_fname, audio_fnames=None
             writer.writerow([fname, reference, prediction, tmp_wer, tmp_cer])
 
 
-class TextToSpeechEvaluation:
+class SpeechToTextEvaluation:
     """
     Class that loads a huggingface model, transcribes all files
     in a directory and evaluates them.
@@ -155,12 +155,16 @@ if __name__ == "__main__":
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "--audio-path", "-a", help="Path to audio files and their transcription",
+        "--audio-path",
+        "-a",
+        help="Path to audio files and their transcription. Use this option "
+        "if you have a folder you want to evaluate, or the `--dataset-name` flag if you have "
+        "generated a dataset (e.g., using create_dataset.py).",
     )
     parser.add_argument(
         "--dataset-name",
-        help="The file name of the .csv dataset containing the \
-            normalized reference text and the audio file path",
+        help="The file name of the .csv dataset containing the "
+        "normalized reference text and the audio file path",
     )
     parser.add_argument(
         "--model",
@@ -179,6 +183,7 @@ if __name__ == "__main__":
         help="Name of csv file in which the evaluation results will be stored",
         default="results.csv",
     )
+
     # alternative models:
     # 1. classla/wav2vec2-large-slavic-parlaspeech-hr: lowest CER
     # 2. classla/wav2vec2-large-slavic-parlaspeech-hr-lm: huge CER + WER on sample data
@@ -188,7 +193,7 @@ if __name__ == "__main__":
     # 4. facebook/wav2vec2-base-960h: generic wav2vec model (terrible for pomak)
     args = parser.parse_args()
 
-    asr_eval = TextToSpeechEvaluation(model_name=args.model, use_cuda=not args.no_cuda)
+    asr_eval = SpeechToTextEvaluation(model_name=args.model, use_cuda=not args.no_cuda)
     if not (args.audio_path or args.dataset_name):
         sys.exit(
             "You need to either provide a dataset (--dataset-name) or a path to a \

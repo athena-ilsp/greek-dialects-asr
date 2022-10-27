@@ -34,44 +34,75 @@ class Num2Word_SL(Num2Word_EU):
         self.errmsg_toobig = "Number is too large to convert to words."
         self.exclude_title = []
 
-        self.mid_numwords = [(1000, "tisoč"), (900, "devetsto"),
-                             (800, "osemsto"), (700, "sedemsto"),
-                             (600, "šeststo"), (500, "petsto"),
-                             (400, "štiristo"), (300, "tristo"),
-                             (200, "dvesto"), (100, "sto"),
-                             (90, "devetdeset"), (80, "osemdeset"),
-                             (70, "sedemdeset"), (60, "šestdeset"),
-                             (50, "petdeset"), (40, "štirideset"),
-                             (30, "trideset")]
-        self.low_numwords = ["dvajset", "devetnajst", "osemnajst",
-                             "sedemnajst", "šestnajst", "petnajst",
-                             "štirinajst", "trinajst", "dvanajst",
-                             "enajst", "deset", "devet", "osem", "sedem",
-                             "šest", "pet", "štiri", "tri", "dve", "ena",
-                             "nič"]
-        self.ords = {"ena": "prv",
-                     "dve": "drug",
-                     "tri": "tretj",
-                     "štiri": "četrt",
-                     "sedem": "sedm",
-                     "osem": "osm",
-                     "sto": "stot",
-                     "tisoč": "tisoč",
-                     "milijon": "milijont"
-                     }
+        self.mid_numwords = [
+            (1000, "tisoč"),
+            (900, "devetsto"),
+            (800, "osemsto"),
+            (700, "sedemsto"),
+            (600, "šeststo"),
+            (500, "petsto"),
+            (400, "štiristo"),
+            (300, "tristo"),
+            (200, "dvesto"),
+            (100, "sto"),
+            (90, "devetdeset"),
+            (80, "osemdeset"),
+            (70, "sedemdeset"),
+            (60, "šestdeset"),
+            (50, "petdeset"),
+            (40, "štirideset"),
+            (30, "trideset"),
+        ]
+        self.low_numwords = [
+            "dvajset",
+            "devetnajst",
+            "osemnajst",
+            "sedemnajst",
+            "šestnajst",
+            "petnajst",
+            "štirinajst",
+            "trinajst",
+            "dvanajst",
+            "enajst",
+            "deset",
+            "devet",
+            "osem",
+            "sedem",
+            "šest",
+            "pet",
+            "štiri",
+            "tri",
+            "dve",
+            "ena",
+            "nič",
+        ]
+        self.ords = {
+            "ena": "prv",
+            "dve": "drug",
+            "tri": "tretj",
+            "štiri": "četrt",
+            "sedem": "sedm",
+            "osem": "osm",
+            "sto": "stot",
+            "tisoč": "tisoč",
+            "milijon": "milijont",
+        }
         self.ordflag = False
 
     def merge(self, curr, next):
         ctext, cnum, ntext, nnum = curr + next
 
         if ctext.endswith("dve") and self.ordflag and nnum <= 1000000:
-            ctext = ctext[:len(ctext)-1] + "a"
+            ctext = ctext[: len(ctext) - 1] + "a"
 
         if ctext == "dve" and not self.ordflag and nnum < 1000000000:
             ctext = "dva"
 
-        if (ctext.endswith("tri") or ctext.endswith("štiri")) and\
-           nnum == 1000000 and not self.ordflag:
+        if (
+            (ctext.endswith("tri") or ctext.endswith("štiri"))
+            and nnum == 1000000
+            and not self.ordflag
+        ):
             if ctext.endswith("štiri"):
                 ctext = ctext[:-1]
             ctext = ctext + "je"
@@ -83,12 +114,12 @@ class Num2Word_SL(Num2Word_EU):
             ctext = ctext[0:-1]
 
         if cnum == 1:
-            if nnum < 10**6 or self.ordflag:
+            if nnum < 10 ** 6 or self.ordflag:
                 return next
             ctext = ""
 
         if nnum > cnum:
-            if nnum >= 10**6:
+            if nnum >= 10 ** 6:
                 if self.ordflag:
                     ntext += "t"
 
@@ -125,14 +156,14 @@ class Num2Word_SL(Num2Word_EU):
                     else:
                         ntext += "ov"
 
-            if nnum >= 10**2 and self.ordflag is False and ctext:
+            if nnum >= 10 ** 2 and self.ordflag is False and ctext:
                 ctext += " "
 
             val = cnum * nnum
         else:
             if nnum < 10 < cnum < 100:
                 ntext, ctext = ctext, ntext + "in"
-            elif cnum >= 10**2 and self.ordflag is False:
+            elif cnum >= 10 ** 2 and self.ordflag is False:
                 ctext += " "
             val = cnum + nnum
 
@@ -146,7 +177,7 @@ class Num2Word_SL(Num2Word_EU):
         self.ordflag = False
         for key in self.ords:
             if outword.endswith(key):
-                outword = outword[:len(outword) - len(key)] + self.ords[key]
+                outword = outword[: len(outword) - len(key)] + self.ords[key]
                 break
         return outword + "i"
 
@@ -157,13 +188,16 @@ class Num2Word_SL(Num2Word_EU):
 
     def to_currency(self, val, longval=True, old=False):
         if old:
-            return self.to_splitnum(val, hightxt="evro/a/v",
-                                    lowtxt="stotin/a/i/ov",
-                                    jointxt="in", longval=longval)
-        return super(Num2Word_SL, self).to_currency(val, jointxt="in",
-                                                    longval=longval)
+            return self.to_splitnum(
+                val,
+                hightxt="evro/a/v",
+                lowtxt="stotin/a/i/ov",
+                jointxt="in",
+                longval=longval,
+            )
+        return super(Num2Word_SL, self).to_currency(val, jointxt="in", longval=longval)
 
     def to_year(self, val, longval=True):
-        if not (val//100) % 10:
+        if not (val // 100) % 10:
             return self.to_cardinal(val)
         return self.to_splitnum(val, hightxt="hundert", longval=longval)

@@ -43,8 +43,10 @@ class Num2Word_Base(object):
         self.setup()
 
         # uses cards
-        if any(hasattr(self, field) for field in
-               ['high_numwords', 'mid_numwords', 'low_numwords']):
+        if any(
+            hasattr(self, field)
+            for field in ["high_numwords", "mid_numwords", "low_numwords"]
+        ):
             self.cards = OrderedDict()
             self.set_numwords()
             self.MAXVAL = 1000 * list(self.cards.keys())[0]
@@ -80,7 +82,7 @@ class Num2Word_Base(object):
                 out.append((self.cards[1], 1))
             else:
                 if div == value:  # The system tallies, eg Roman Numerals
-                    return [(div * self.cards[elem], div*elem)]
+                    return [(div * self.cards[elem], div * elem)]
                 out.append(self.splitnum(div))
 
             out.append((self.cards[elem], elem))
@@ -92,10 +94,10 @@ class Num2Word_Base(object):
 
     def parse_minus(self, num_str):
         """Detach minus and return it as symbol with new num_str."""
-        if num_str.startswith('-'):
+        if num_str.startswith("-"):
             # Extra spacing to compensate if there is no minus.
-            return '%s ' % self.negword, num_str[1:]
-        return '', num_str
+            return "%s " % self.negword, num_str[1:]
+        return "", num_str
 
     def str_to_number(self, value):
         return Decimal(value)
@@ -124,7 +126,7 @@ class Num2Word_Base(object):
         # Simple way of finding decimal places to update the precision
         self.precision = abs(Decimal(str(value)).as_tuple().exponent)
 
-        post = abs(value - pre) * 10**self.precision
+        post = abs(value - pre) * 10 ** self.precision
         if abs(round(post) - post) < 0.01:
             # We generally floor all values beyond our precision (rather than
             # rounding), but in cases where we have something like 1.239999999,
@@ -145,7 +147,7 @@ class Num2Word_Base(object):
         pre, post = self.float2tuple(float(value))
 
         post = str(post)
-        post = '0' * (self.precision - len(post)) + post
+        post = "0" * (self.precision - len(post)) + post
 
         out = [self.to_cardinal(pre)]
         if self.precision:
@@ -213,8 +215,16 @@ class Num2Word_Base(object):
         return "".join(text)
 
     # //CHECK: generalise? Any others like pounds/shillings/pence?
-    def to_splitnum(self, val, hightxt="", lowtxt="", jointxt="",
-                    divisor=100, longval=True, cents=True):
+    def to_splitnum(
+        self,
+        val,
+        hightxt="",
+        lowtxt="",
+        jointxt="",
+        divisor=100,
+        longval=True,
+        cents=True,
+    ):
         out = []
 
         if isinstance(val, float):
@@ -266,8 +276,9 @@ class Num2Word_Base(object):
     def _cents_terse(self, number, currency):
         return "%02d" % number
 
-    def to_currency(self, val, currency='EUR', cents=True, separator=',',
-                    adjective=False):
+    def to_currency(
+        self, val, currency="EUR", cents=True, separator=",", adjective=False
+    ):
         """
         Args:
             val: Numeric value
@@ -286,24 +297,28 @@ class Num2Word_Base(object):
 
         except KeyError:
             raise NotImplementedError(
-                'Currency code "%s" not implemented for "%s"' %
-                (currency, self.__class__.__name__))
+                'Currency code "%s" not implemented for "%s"'
+                % (currency, self.__class__.__name__)
+            )
 
         if adjective and currency in self.CURRENCY_ADJECTIVES:
             cr1 = prefix_currency(self.CURRENCY_ADJECTIVES[currency], cr1)
 
         minus_str = "%s " % self.negword if is_negative else ""
         money_str = self._money_verbose(left, currency)
-        cents_str = self._cents_verbose(right, currency) \
-            if cents else self._cents_terse(right, currency)
+        cents_str = (
+            self._cents_verbose(right, currency)
+            if cents
+            else self._cents_terse(right, currency)
+        )
 
-        return u'%s%s %s%s %s %s' % (
+        return "%s%s %s%s %s %s" % (
             minus_str,
             money_str,
             self.pluralize(left, cr1),
             separator,
             cents_str,
-            self.pluralize(right, cr2)
+            self.pluralize(right, cr2),
         )
 
     def setup(self):

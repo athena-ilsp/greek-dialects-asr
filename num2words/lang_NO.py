@@ -41,28 +41,55 @@ class Num2Word_NO(lang_EU.Num2Word_EU):
         self.pointword = "komma"
         self.exclude_title = ["og", "komma", "minus"]
 
-        self.mid_numwords = [(1000, "tusen"), (100, "hundre"),
-                             (90, "nitti"), (80, "\xe5tti"), (70, "sytti"),
-                             (60, "seksti"), (50, "femti"), (40, "f\xf8rti"),
-                             (30, "tretti")]
-        self.low_numwords = ["tjue", "nitten", "atten", "sytten",
-                             "seksten", "femten", "fjorten", "tretten",
-                             "tolv", "elleve", "ti", "ni", "\xe5tte",
-                             "syv", "seks", "fem", "fire", "tre", "to",
-                             "en", "null"]
-        self.ords = {"en": "f\xf8rste",
-                     "to": "andre",
-                     "tre": "tredje",
-                     "fire": "fjerde",
-                     "fem": "femte",
-                     "seks": "sjette",
-                     "syv": "syvende",
-                     "\xe5tte": "\xe5ttende",
-                     "ni": "niende",
-                     "ti": "tiende",
-                     "elleve": "ellevte",
-                     "tolv": "tolvte",
-                     "tjue": "tjuende"}
+        self.mid_numwords = [
+            (1000, "tusen"),
+            (100, "hundre"),
+            (90, "nitti"),
+            (80, "\xe5tti"),
+            (70, "sytti"),
+            (60, "seksti"),
+            (50, "femti"),
+            (40, "f\xf8rti"),
+            (30, "tretti"),
+        ]
+        self.low_numwords = [
+            "tjue",
+            "nitten",
+            "atten",
+            "sytten",
+            "seksten",
+            "femten",
+            "fjorten",
+            "tretten",
+            "tolv",
+            "elleve",
+            "ti",
+            "ni",
+            "\xe5tte",
+            "syv",
+            "seks",
+            "fem",
+            "fire",
+            "tre",
+            "to",
+            "en",
+            "null",
+        ]
+        self.ords = {
+            "en": "f\xf8rste",
+            "to": "andre",
+            "tre": "tredje",
+            "fire": "fjerde",
+            "fem": "femte",
+            "seks": "sjette",
+            "syv": "syvende",
+            "\xe5tte": "\xe5ttende",
+            "ni": "niende",
+            "ti": "tiende",
+            "elleve": "ellevte",
+            "tolv": "tolvte",
+            "tjue": "tjuende",
+        }
 
     def merge(self, lpair, rpair):
         ltext, lnum = lpair
@@ -100,9 +127,14 @@ class Num2Word_NO(lang_EU.Num2Word_EU):
     def to_year(self, val, longval=True):
         if not (val // 100) % 10:
             return self.to_cardinal(val)
-        return self.to_splitnum(val, hightxt="hundre", jointxt="og",
-                                longval=longval)
+        return self.to_splitnum(val, hightxt="hundre", jointxt="og", longval=longval)
 
     def to_currency(self, val, longval=True):
-        return self.to_splitnum(val, hightxt="krone/r", lowtxt="\xf8re/r",
-                                jointxt="og", longval=longval, cents=True)
+        return self.to_splitnum(
+            val,
+            hightxt="krone/r",
+            lowtxt="\xf8re/r",
+            jointxt="og",
+            longval=longval,
+            cents=True,
+        )

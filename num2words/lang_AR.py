@@ -21,19 +21,37 @@ import re
 from decimal import Decimal
 from math import floor
 
-CURRENCY_SR = [("ريال", "ريالان", "ريالات", "ريالاً"),
-               ("هللة", "هللتان", "هللات", "هللة")]
-CURRENCY_EGP = [("جنيه", "جنيهان", "جنيهات", "جنيهاً"),
-                ("قرش", "قرشان", "قروش", "قرش")]
-CURRENCY_KWD = [("دينار", "ديناران", "دينارات", "ديناراً"),
-                ("فلس", "فلسان", "فلس", "فلس")]
+CURRENCY_SR = [
+    ("ريال", "ريالان", "ريالات", "ريالاً"),
+    ("هللة", "هللتان", "هللات", "هللة"),
+]
+CURRENCY_EGP = [("جنيه", "جنيهان", "جنيهات", "جنيهاً"), ("قرش", "قرشان", "قروش", "قرش")]
+CURRENCY_KWD = [
+    ("دينار", "ديناران", "دينارات", "ديناراً"),
+    ("فلس", "فلسان", "فلس", "فلس"),
+]
 
 ARABIC_ONES = [
-    "", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية",
+    "",
+    "واحد",
+    "اثنان",
+    "ثلاثة",
+    "أربعة",
+    "خمسة",
+    "ستة",
+    "سبعة",
+    "ثمانية",
     "تسعة",
-    "عشرة", "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر",
-    "ستة عشر", "سبعة عشر", "ثمانية عشر",
-    "تسعة عشر"
+    "عشرة",
+    "أحد عشر",
+    "اثنا عشر",
+    "ثلاثة عشر",
+    "أربعة عشر",
+    "خمسة عشر",
+    "ستة عشر",
+    "سبعة عشر",
+    "ثمانية عشر",
+    "تسعة عشر",
 ]
 
 
@@ -52,48 +70,124 @@ class Num2Word_AR(object):
         self.currency_subunit = CURRENCY_SR[1]
         self.isCurrencyPartNameFeminine = True
         self.isCurrencyNameFeminine = False
-        self.separator = 'و'
+        self.separator = "و"
 
         self.arabicOnes = ARABIC_ONES
         self.arabicFeminineOnes = [
-            "", "إحدى", "اثنتان", "ثلاث", "أربع", "خمس", "ست", "سبع", "ثمان",
+            "",
+            "إحدى",
+            "اثنتان",
+            "ثلاث",
+            "أربع",
+            "خمس",
+            "ست",
+            "سبع",
+            "ثمان",
             "تسع",
-            "عشر", "إحدى عشرة", "اثنتا عشرة", "ثلاث عشرة", "أربع عشرة",
-            "خمس عشرة", "ست عشرة", "سبع عشرة", "ثماني عشرة",
-            "تسع عشرة"
+            "عشر",
+            "إحدى عشرة",
+            "اثنتا عشرة",
+            "ثلاث عشرة",
+            "أربع عشرة",
+            "خمس عشرة",
+            "ست عشرة",
+            "سبع عشرة",
+            "ثماني عشرة",
+            "تسع عشرة",
         ]
         self.arabicOrdinal = [
-            "", "اول", "ثاني", "ثالث", "رابع", "خامس", "سادس", "سابع", "ثامن",
-            "تاسع", "عاشر", "حادي عشر", "ثاني عشر", "ثالث عشر", "رابع عشر",
-            "خامس عشر", "سادس عشر", "سابع عشر", "ثامن عشر", "تاسع عشر"
+            "",
+            "اول",
+            "ثاني",
+            "ثالث",
+            "رابع",
+            "خامس",
+            "سادس",
+            "سابع",
+            "ثامن",
+            "تاسع",
+            "عاشر",
+            "حادي عشر",
+            "ثاني عشر",
+            "ثالث عشر",
+            "رابع عشر",
+            "خامس عشر",
+            "سادس عشر",
+            "سابع عشر",
+            "ثامن عشر",
+            "تاسع عشر",
         ]
         self.arabicTens = [
-            "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون",
-            "تسعون"
+            "عشرون",
+            "ثلاثون",
+            "أربعون",
+            "خمسون",
+            "ستون",
+            "سبعون",
+            "ثمانون",
+            "تسعون",
         ]
         self.arabicHundreds = [
-            "", "مائة", "مئتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة",
-            "سبعمائة", "ثمانمائة", "تسعمائة"
+            "",
+            "مائة",
+            "مئتان",
+            "ثلاثمائة",
+            "أربعمائة",
+            "خمسمائة",
+            "ستمائة",
+            "سبعمائة",
+            "ثمانمائة",
+            "تسعمائة",
         ]
         self.arabicAppendedTwos = [
-            "مئتا", "ألفا", "مليونا", "مليارا", "تريليونا", "كوادريليونا",
-            "كوينتليونا", "سكستيليونا"
+            "مئتا",
+            "ألفا",
+            "مليونا",
+            "مليارا",
+            "تريليونا",
+            "كوادريليونا",
+            "كوينتليونا",
+            "سكستيليونا",
         ]
         self.arabicTwos = [
-            "مئتان", "ألفان", "مليونان", "ملياران", "تريليونان",
-            "كوادريليونان", "كوينتليونان", "سكستيليونان"
+            "مئتان",
+            "ألفان",
+            "مليونان",
+            "ملياران",
+            "تريليونان",
+            "كوادريليونان",
+            "كوينتليونان",
+            "سكستيليونان",
         ]
         self.arabicGroup = [
-            "مائة", "ألف", "مليون", "مليار", "تريليون", "كوادريليون",
-            "كوينتليون", "سكستيليون"
+            "مائة",
+            "ألف",
+            "مليون",
+            "مليار",
+            "تريليون",
+            "كوادريليون",
+            "كوينتليون",
+            "سكستيليون",
         ]
         self.arabicAppendedGroup = [
-            "", "ألفاً", "مليوناً", "ملياراً", "تريليوناً", "كوادريليوناً",
-            "كوينتليوناً", "سكستيليوناً"
+            "",
+            "ألفاً",
+            "مليوناً",
+            "ملياراً",
+            "تريليوناً",
+            "كوادريليوناً",
+            "كوينتليوناً",
+            "سكستيليوناً",
         ]
         self.arabicPluralGroups = [
-            "", "آلاف", "ملايين", "مليارات", "تريليونات", "كوادريليونات",
-            "كوينتليونات", "سكستيليونات"
+            "",
+            "آلاف",
+            "ملايين",
+            "مليارات",
+            "تريليونات",
+            "كوادريليونات",
+            "كوينتليونات",
+            "سكستيليونات",
         ]
 
     def number_to_arabic(self, arabic_prefix_text, arabic_suffix_text):
@@ -102,8 +196,8 @@ class Num2Word_AR(object):
         self.extract_integer_and_decimal_parts()
 
     def extract_integer_and_decimal_parts(self):
-        re.split('\\.', str(self.number))
-        splits = re.split('\\.', str(self.number))
+        re.split("\\.", str(self.number))
+        splits = re.split("\\.", str(self.number))
 
         self.integer_value = int(splits[0])
         if len(splits) > 1:
@@ -118,19 +212,19 @@ class Num2Word_AR(object):
 
             decimal_part_builder = decimal_part
             for i in range(0, self.partPrecision - decimal_part_length):
-                decimal_part_builder += '0'
+                decimal_part_builder += "0"
             decimal_part = decimal_part_builder
 
             if len(decimal_part) <= self.partPrecision:
                 dec = len(decimal_part)
             else:
                 dec = self.partPrecision
-            result = decimal_part[0: dec]
+            result = decimal_part[0:dec]
         else:
             result = decimal_part
 
         for i in range(len(result), self.partPrecision):
-            result += '0'
+            result += "0"
         return result
 
     def digit_feminine_status(self, digit, group_level):
@@ -148,8 +242,7 @@ class Num2Word_AR(object):
         else:
             return self.arabicOnes[int(digit)]
 
-    def process_arabic_group(self, group_number, group_level,
-                             remaining_number):
+    def process_arabic_group(self, group_number, group_level, remaining_number):
         tens = Decimal(group_number) % Decimal(100)
         hundreds = Decimal(group_number) / Decimal(100)
         ret_val = ""
@@ -163,27 +256,32 @@ class Num2Word_AR(object):
         if tens > 0:
             if tens < 20:
                 if tens == 2 and int(hundreds) == 0 and group_level > 0:
-                    if self.integer_value in [2000, 2000000, 2000000000,
-                                              2000000000000, 2000000000000000,
-                                              2000000000000000000]:
-                        ret_val = "{}".format(
-                            self.arabicAppendedTwos[int(group_level)])
+                    if self.integer_value in [
+                        2000,
+                        2000000,
+                        2000000000,
+                        2000000000000,
+                        2000000000000000,
+                        2000000000000000000,
+                    ]:
+                        ret_val = "{}".format(self.arabicAppendedTwos[int(group_level)])
                     else:
-                        ret_val = "{}".format(
-                            self.arabicTwos[int(group_level)])
+                        ret_val = "{}".format(self.arabicTwos[int(group_level)])
                 else:
                     if ret_val != "":
                         ret_val += " و "
 
                     if tens == 1 and group_level > 0 and hundreds == 0:
                         ret_val += ""
-                    elif (tens == 1 or tens == 2) and (
-                            group_level == 0 or group_level == -1) and \
-                            hundreds == 0 and remaining_number == 0:
+                    elif (
+                        (tens == 1 or tens == 2)
+                        and (group_level == 0 or group_level == -1)
+                        and hundreds == 0
+                        and remaining_number == 0
+                    ):
                         ret_val += ""
                     else:
-                        ret_val += self.digit_feminine_status(int(tens),
-                                                              group_level)
+                        ret_val += self.digit_feminine_status(int(tens), group_level)
             else:
                 ones = tens % 10
                 tens = (tens / 10) - 2
@@ -210,23 +308,19 @@ class Num2Word_AR(object):
         if temp_number == Decimal(0):
             return "صفر"
 
-        decimal_string = self.process_arabic_group(self._decimalValue,
-                                                   -1,
-                                                   Decimal(0))
+        decimal_string = self.process_arabic_group(self._decimalValue, -1, Decimal(0))
         ret_val = ""
         group = 0
 
         while temp_number > Decimal(0):
 
-            number_to_process = int(
-                Decimal(str(temp_number)) % Decimal(str(1000)))
+            number_to_process = int(Decimal(str(temp_number)) % Decimal(str(1000)))
             temp_number = int(Decimal(temp_number) / Decimal(1000))
 
-            group_description = \
-                self.process_arabic_group(number_to_process,
-                                          group,
-                                          Decimal(floor(temp_number)))
-            if group_description != '':
+            group_description = self.process_arabic_group(
+                number_to_process, group, Decimal(floor(temp_number))
+            )
+            if group_description != "":
                 if group > 0:
                     if ret_val != "":
                         ret_val = "{} و {}".format("", ret_val)
@@ -234,19 +328,20 @@ class Num2Word_AR(object):
                         if number_to_process % 100 != 1:
                             if 3 <= number_to_process <= 10:
                                 ret_val = "{} {}".format(
-                                    self.arabicPluralGroups[group], ret_val)
+                                    self.arabicPluralGroups[group], ret_val
+                                )
                             else:
                                 if ret_val != "":
                                     ret_val = "{} {}".format(
-                                        self.arabicAppendedGroup[group],
-                                        ret_val)
+                                        self.arabicAppendedGroup[group], ret_val
+                                    )
                                 else:
                                     ret_val = "{} {}".format(
-                                        self.arabicGroup[group], ret_val)
+                                        self.arabicGroup[group], ret_val
+                                    )
 
                         else:
-                            ret_val = "{} {}".format(self.arabicGroup[group],
-                                                     ret_val)
+                            ret_val = "{} {}".format(self.arabicGroup[group], ret_val)
                 ret_val = "{} {}".format(group_description, ret_val)
             group += 1
         formatted_number = ""
@@ -299,17 +394,17 @@ class Num2Word_AR(object):
         return number
 
     def set_currency_prefer(self, currency):
-        if currency == 'EGP':
+        if currency == "EGP":
             self.currency_unit = CURRENCY_EGP[0]
             self.currency_subunit = CURRENCY_EGP[1]
-        elif currency == 'KWD':
+        elif currency == "KWD":
             self.currency_unit = CURRENCY_KWD[0]
             self.currency_subunit = CURRENCY_KWD[1]
         else:
             self.currency_unit = CURRENCY_SR[0]
             self.currency_subunit = CURRENCY_SR[1]
 
-    def to_currency(self, value, currency='SR', prefix='', suffix=''):
+    def to_currency(self, value, currency="SR", prefix="", suffix=""):
         self.set_currency_prefer(currency)
         self.isCurrencyNameFeminine = False
         self.separator = "و"
@@ -318,15 +413,15 @@ class Num2Word_AR(object):
         self.arabicSuffixText = suffix
         return self.convert(value=value)
 
-    def to_ordinal(self, number, prefix=''):
+    def to_ordinal(self, number, prefix=""):
         if number <= 19:
             return "{}".format(self.arabicOrdinal[number])
         if number < 100:
             self.isCurrencyNameFeminine = True
         else:
             self.isCurrencyNameFeminine = False
-        self.currency_subunit = ('', '', '', '')
-        self.currency_unit = ('', '', '', '')
+        self.currency_subunit = ("", "", "", "")
+        self.currency_unit = ("", "", "", "")
         self.arabicPrefixText = prefix
         self.arabicSuffixText = ""
         return "{}".format(self.convert(abs(number)).strip())
@@ -340,12 +435,12 @@ class Num2Word_AR(object):
 
     def to_cardinal(self, number):
         number = self.validate_number(number)
-        minus = ''
+        minus = ""
         if number < 0:
-            minus = 'سالب '
-        self.separator = ','
-        self.currency_subunit = ('', '', '', '')
-        self.currency_unit = ('', '', '', '')
+            minus = "سالب "
+        self.separator = ","
+        self.currency_subunit = ("", "", "", "")
+        self.currency_unit = ("", "", "", "")
         self.arabicPrefixText = ""
         self.arabicSuffixText = ""
         self.arabicOnes = ARABIC_ONES

@@ -41,29 +41,56 @@ class Num2Word_SV(lang_EU.Num2Word_EU):
         self.pointword = "komma"
         self.exclude_title = ["och", "komma", "minus"]
 
-        self.mid_numwords = [(1000, "tusen"), (100, "hundra"),
-                             (90, "nittio"), (80, "åttio"), (70, "sjuttio"),
-                             (60, "sextio"), (50, "femtio"), (40, "förtio"),
-                             (30, "trettio")]
-        self.low_numwords = ["tjugo", "nitton", "arton", "sjutton",
-                             "sexton", "femton", "fjorton", "tretton",
-                             "tolv", "elva", "tio", "nio", "åtta",
-                             "sju", "sex", "fem", "fyra", "tre", "två",
-                             "ett", "noll"]
-        self.ords = {"noll": "nollte",
-                     "ett": "första",
-                     "två": "andra",
-                     "tre": "tredje",
-                     "fyra": "fjärde",
-                     "fem": "femte",
-                     "sex": "sjätte",
-                     "sju": "sjunde",
-                     "åtta": "åttonde",
-                     "nio": "nionde",
-                     "tio": "tionde",
-                     "elva": "elfte",
-                     "tolv": "tolfte",
-                     "tjugo": "tjugonde"}
+        self.mid_numwords = [
+            (1000, "tusen"),
+            (100, "hundra"),
+            (90, "nittio"),
+            (80, "åttio"),
+            (70, "sjuttio"),
+            (60, "sextio"),
+            (50, "femtio"),
+            (40, "förtio"),
+            (30, "trettio"),
+        ]
+        self.low_numwords = [
+            "tjugo",
+            "nitton",
+            "arton",
+            "sjutton",
+            "sexton",
+            "femton",
+            "fjorton",
+            "tretton",
+            "tolv",
+            "elva",
+            "tio",
+            "nio",
+            "åtta",
+            "sju",
+            "sex",
+            "fem",
+            "fyra",
+            "tre",
+            "två",
+            "ett",
+            "noll",
+        ]
+        self.ords = {
+            "noll": "nollte",
+            "ett": "första",
+            "två": "andra",
+            "tre": "tredje",
+            "fyra": "fjärde",
+            "fem": "femte",
+            "sex": "sjätte",
+            "sju": "sjunde",
+            "åtta": "åttonde",
+            "nio": "nionde",
+            "tio": "tionde",
+            "elva": "elfte",
+            "tolv": "tolfte",
+            "tjugo": "tjugonde",
+        }
 
     def merge(self, lpair, rpair):
         ltext, lnum = lpair
@@ -75,7 +102,7 @@ class Num2Word_SV(lang_EU.Num2Word_EU):
         elif lnum >= 100 > rnum:
             return ("%s%s" % (ltext, rtext), lnum + rnum)
         elif rnum >= 1000000 and lnum == 1:
-            return ("%s %s" % ('en', rtext[:-2]), lnum + rnum)
+            return ("%s %s" % ("en", rtext[:-2]), lnum + rnum)
         elif rnum >= 1000000 and lnum > 1:
             return ("%s %s" % (ltext, rtext), lnum + rnum)
         elif rnum > lnum:
@@ -96,7 +123,7 @@ class Num2Word_SV(lang_EU.Num2Word_EU):
                 ending_length = 3
             except KeyError:
                 lastword_ending = "de"
-        if lastword_ending == 'de':
+        if lastword_ending == "de":
             lastword_first_part = self.title(lastword)[:]
         else:
             lastword_first_part = self.title(lastword)[:-ending_length]
@@ -106,12 +133,11 @@ class Num2Word_SV(lang_EU.Num2Word_EU):
 
     def to_ordinal_num(self, value):
         raise NotImplementedError(
-            "'ordinal_num' is not implemented for swedish language")
+            "'ordinal_num' is not implemented for swedish language"
+        )
 
     def to_year(self, val, longval=True):
-        raise NotImplementedError(
-            "'year' is not implemented for swedish language")
+        raise NotImplementedError("'year' is not implemented for swedish language")
 
     def to_currency(self, val, longval=True):
-        raise NotImplementedError(
-            "'currency' is not implemented for swedish language")
+        raise NotImplementedError("'currency' is not implemented for swedish language")

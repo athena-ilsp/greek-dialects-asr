@@ -22,10 +22,10 @@ from .lang_EU import Num2Word_EU
 
 class Num2Word_NL(Num2Word_EU):
     CURRENCY_FORMS = {
-        'EUR': (('euro', 'euro'), ('cent', 'cent')),
-        'GBP': (('pond', 'pond'), ('penny', 'pence')),
-        'USD': (('dollar', 'dollar'), ('cent', 'cent')),
-        'CNY': (('yuan', 'yuan'), ('jiao', 'fen')),
+        "EUR": (("euro", "euro"), ("cent", "cent")),
+        "GBP": (("pond", "pond"), ("penny", "pence")),
+        "USD": (("dollar", "dollar"), ("cent", "cent")),
+        "CNY": (("yuan", "yuan"), ("jiao", "fen")),
     }
 
     GIGA_SUFFIX = "iljard"
@@ -38,62 +38,103 @@ class Num2Word_NL(Num2Word_EU):
         self.pointword = "komma"
         # "Cannot treat float %s as ordinal."
         self.errmsg_floatord = (
-            "Het zwevende puntnummer %s kan niet omgezet worden " +
-            "naar een ordernummer."
+            "Het zwevende puntnummer %s kan niet omgezet worden "
+            + "naar een ordernummer."
         )
         # "type(((type(%s)) ) not in [long, int, float]"
         self.errmsg_nonnum = (
-            "Alleen nummers (type (%s)) kunnen naar " +
-            "woorden omgezet worden."
+            "Alleen nummers (type (%s)) kunnen naar " + "woorden omgezet worden."
         )
         # "Cannot treat negative num %s as ordinal."
         self.errmsg_negord = (
-            "Het negatieve getal %s kan niet omgezet " +
-            "worden naar een ordernummer."
+            "Het negatieve getal %s kan niet omgezet " + "worden naar een ordernummer."
         )
         # "abs(%s) must be less than %s."
         self.errmsg_toobig = "Het getal %s moet minder zijn dan %s."
         self.exclude_title = []
 
         lows = ["non", "okt", "sept", "sext", "quint", "quadr", "tr", "b", "m"]
-        units = ["", "un", "duo", "tre", "quattuor", "quin", "sex", "sept",
-                 "okto", "novem"]
-        tens = ["dez", "vigint", "trigint", "quadragint", "quinquagint",
-                "sexagint", "septuagint", "oktogint", "nonagint"]
+        units = [
+            "",
+            "un",
+            "duo",
+            "tre",
+            "quattuor",
+            "quin",
+            "sex",
+            "sept",
+            "okto",
+            "novem",
+        ]
+        tens = [
+            "dez",
+            "vigint",
+            "trigint",
+            "quadragint",
+            "quinquagint",
+            "sexagint",
+            "septuagint",
+            "oktogint",
+            "nonagint",
+        ]
 
-        self.high_numwords = (
-            ["zend"] + self.gen_high_numwords(units, tens, lows))
+        self.high_numwords = ["zend"] + self.gen_high_numwords(units, tens, lows)
 
-        self.mid_numwords = [(1000, "duizend"), (100, "honderd"),
-                             (90, "negentig"), (80, "tachtig"),
-                             (70, "zeventig"), (60, "zestig"),
-                             (50, "vijftig"), (40, "veertig"),
-                             (30, "dertig")]
+        self.mid_numwords = [
+            (1000, "duizend"),
+            (100, "honderd"),
+            (90, "negentig"),
+            (80, "tachtig"),
+            (70, "zeventig"),
+            (60, "zestig"),
+            (50, "vijftig"),
+            (40, "veertig"),
+            (30, "dertig"),
+        ]
 
-        self.low_numwords = ["twintig", "negentien", "achttien", "zeventien",
-                             "zestien", "vijftien", "veertien", "dertien",
-                             "twaalf", "elf", "tien", "negen", "acht", "zeven",
-                             "zes", "vijf", "vier", "drie", "twee", "één",
-                             "nul"]
+        self.low_numwords = [
+            "twintig",
+            "negentien",
+            "achttien",
+            "zeventien",
+            "zestien",
+            "vijftien",
+            "veertien",
+            "dertien",
+            "twaalf",
+            "elf",
+            "tien",
+            "negen",
+            "acht",
+            "zeven",
+            "zes",
+            "vijf",
+            "vier",
+            "drie",
+            "twee",
+            "één",
+            "nul",
+        ]
 
-        self.ords = {"één": "eerst",
-                     "twee": "tweed",
-                     "drie": "derd",
-                     "vier": "vierd",
-                     "vijf": "vijfd",
-                     "zes": "zesd",
-                     "zeven": "zevend",
-                     "acht": "achtst",
-                     "negen": "negend",
-                     "tien": "tiend",
-                     "elf": "elfd",
-                     "twaalf": "twaalfd",
-
-                     "ig": "igst",
-                     "erd": "erdst",
-                     "end": "endst",
-                     "joen": "joenst",
-                     "rd": "rdst"}
+        self.ords = {
+            "één": "eerst",
+            "twee": "tweed",
+            "drie": "derd",
+            "vier": "vierd",
+            "vijf": "vijfd",
+            "zes": "zesd",
+            "zeven": "zevend",
+            "acht": "achtst",
+            "negen": "negend",
+            "tien": "tiend",
+            "elf": "elfd",
+            "twaalf": "twaalfd",
+            "ig": "igst",
+            "erd": "erdst",
+            "end": "endst",
+            "joen": "joenst",
+            "rd": "rdst",
+        }
 
     def merge(self, curr, next):
         ctext, cnum, ntext, nnum = curr + next
@@ -129,7 +170,7 @@ class Num2Word_NL(Num2Word_EU):
         outword = self.to_cardinal(value)
         for key in self.ords:
             if outword.endswith(key):
-                outword = outword[:len(outword) - len(key)] + self.ords[key]
+                outword = outword[: len(outword) - len(key)] + self.ords[key]
                 break
         return outword + "e"
 

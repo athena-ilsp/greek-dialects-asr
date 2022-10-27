@@ -22,139 +22,131 @@ import itertools
 from .base import Num2Word_Base
 from .utils import get_digits, splitbyx
 
-ZERO = ('zero',)
+ZERO = ("zero",)
 
 ONES = {
-    1: ('jeden',),
-    2: ('dwa',),
-    3: ('trzy',),
-    4: ('cztery',),
-    5: ('pięć',),
-    6: ('sześć',),
-    7: ('siedem',),
-    8: ('osiem',),
-    9: ('dziewięć',),
+    1: ("jeden",),
+    2: ("dwa",),
+    3: ("trzy",),
+    4: ("cztery",),
+    5: ("pięć",),
+    6: ("sześć",),
+    7: ("siedem",),
+    8: ("osiem",),
+    9: ("dziewięć",),
 }
 
 ONES_ORDINALS = {
-    1: ('pierwszy', "pierwszo"),
-    2: ('drugi', "dwu"),
-    3: ('trzeci', "trzy"),
-    4: ('czwarty', "cztero"),
-    5: ('piąty', "pięcio"),
-    6: ('szósty', "sześcio"),
-    7: ('siódmy', "siedmio"),
-    8: ('ósmy', "ośmio"),
-    9: ('dziewiąty', "dziewięcio"),
-    10: ('dziesiąty', "dziesięcio"),
-    11: ('jedenasty', "jedenasto"),
-    12: ('dwunasty', "dwunasto"),
-    13: ('trzynasty', "trzynasto"),
-    14: ('czternasty', "czternasto"),
-    15: ('piętnasty', "piętnasto"),
-    16: ('szesnasty', "szesnasto"),
-    17: ('siedemnasty', "siedemnasto"),
-    18: ('osiemnasty', "osiemnasto"),
-    19: ('dziewiętnasty', "dziewiętnasto"),
+    1: ("pierwszy", "pierwszo"),
+    2: ("drugi", "dwu"),
+    3: ("trzeci", "trzy"),
+    4: ("czwarty", "cztero"),
+    5: ("piąty", "pięcio"),
+    6: ("szósty", "sześcio"),
+    7: ("siódmy", "siedmio"),
+    8: ("ósmy", "ośmio"),
+    9: ("dziewiąty", "dziewięcio"),
+    10: ("dziesiąty", "dziesięcio"),
+    11: ("jedenasty", "jedenasto"),
+    12: ("dwunasty", "dwunasto"),
+    13: ("trzynasty", "trzynasto"),
+    14: ("czternasty", "czternasto"),
+    15: ("piętnasty", "piętnasto"),
+    16: ("szesnasty", "szesnasto"),
+    17: ("siedemnasty", "siedemnasto"),
+    18: ("osiemnasty", "osiemnasto"),
+    19: ("dziewiętnasty", "dziewiętnasto"),
 }
 
 TENS = {
-    0: ('dziesięć',),
-    1: ('jedenaście',),
-    2: ('dwanaście',),
-    3: ('trzynaście',),
-    4: ('czternaście',),
-    5: ('piętnaście',),
-    6: ('szesnaście',),
-    7: ('siedemnaście',),
-    8: ('osiemnaście',),
-    9: ('dziewiętnaście',),
+    0: ("dziesięć",),
+    1: ("jedenaście",),
+    2: ("dwanaście",),
+    3: ("trzynaście",),
+    4: ("czternaście",),
+    5: ("piętnaście",),
+    6: ("szesnaście",),
+    7: ("siedemnaście",),
+    8: ("osiemnaście",),
+    9: ("dziewiętnaście",),
 }
 
 
 TWENTIES = {
-    2: ('dwadzieścia',),
-    3: ('trzydzieści',),
-    4: ('czterdzieści',),
-    5: ('pięćdziesiąt',),
-    6: ('sześćdziesiąt',),
-    7: ('siedemdziesiąt',),
-    8: ('osiemdziesiąt',),
-    9: ('dziewięćdzisiąt',),
+    2: ("dwadzieścia",),
+    3: ("trzydzieści",),
+    4: ("czterdzieści",),
+    5: ("pięćdziesiąt",),
+    6: ("sześćdziesiąt",),
+    7: ("siedemdziesiąt",),
+    8: ("osiemdziesiąt",),
+    9: ("dziewięćdzisiąt",),
 }
 
 TWENTIES_ORDINALS = {
-    2: ('dwudziesty', "dwudziesto"),
-    3: ('trzydziesty', "trzydiesto"),
-    4: ('czterdziesty', "czterdziesto"),
-    5: ('pięćdziesiąty', "pięćdziesięcio"),
-    6: ('sześćdziesiąty', "sześćdziesięcio"),
-    7: ('siedemdziesiąty', "siedemdziesięcio"),
-    8: ('osiemdziesiąty', "osiemdziesięcio"),
-    9: ('dziewięćdzisiąty', "dziewięćdziesięcio"),
+    2: ("dwudziesty", "dwudziesto"),
+    3: ("trzydziesty", "trzydiesto"),
+    4: ("czterdziesty", "czterdziesto"),
+    5: ("pięćdziesiąty", "pięćdziesięcio"),
+    6: ("sześćdziesiąty", "sześćdziesięcio"),
+    7: ("siedemdziesiąty", "siedemdziesięcio"),
+    8: ("osiemdziesiąty", "osiemdziesięcio"),
+    9: ("dziewięćdzisiąty", "dziewięćdziesięcio"),
 }
 
 HUNDREDS = {
-    1: ('sto',),
-    2: ('dwieście',),
-    3: ('trzysta',),
-    4: ('czterysta',),
-    5: ('pięćset',),
-    6: ('sześćset',),
-    7: ('siedemset',),
-    8: ('osiemset',),
-    9: ('dziewięćset',),
+    1: ("sto",),
+    2: ("dwieście",),
+    3: ("trzysta",),
+    4: ("czterysta",),
+    5: ("pięćset",),
+    6: ("sześćset",),
+    7: ("siedemset",),
+    8: ("osiemset",),
+    9: ("dziewięćset",),
 }
 
 HUNDREDS_ORDINALS = {
-    1: ('setny', "stu"),
-    2: ('dwusetny', "dwustu"),
-    3: ('trzysetny', "trzystu"),
-    4: ('czterysetny', "czterystu"),
-    5: ('pięćsetny', "pięcset"),
-    6: ('sześćsetny', "sześćset"),
-    7: ('siedemsetny', "siedemset"),
-    8: ('osiemsetny', "ośiemset"),
-    9: ('dziewięćsetny', "dziewięćset"),
+    1: ("setny", "stu"),
+    2: ("dwusetny", "dwustu"),
+    3: ("trzysetny", "trzystu"),
+    4: ("czterysetny", "czterystu"),
+    5: ("pięćsetny", "pięcset"),
+    6: ("sześćsetny", "sześćset"),
+    7: ("siedemsetny", "siedemset"),
+    8: ("osiemsetny", "ośiemset"),
+    9: ("dziewięćsetny", "dziewięćset"),
 }
 
 THOUSANDS = {
-    1: ('tysiąc', 'tysiące', 'tysięcy'),  # 10^3
+    1: ("tysiąc", "tysiące", "tysięcy"),  # 10^3
 }
 
-prefixes_ordinal = {
-    1: "tysięczny",
-    2: "milionowy",
-    3: "milairdowy"
-}
+prefixes_ordinal = {1: "tysięczny", 2: "milionowy", 3: "milairdowy"}
 
-prefixes = (   # 10^(6*x)
-    "mi",      # 10^6
-    "bi",      # 10^12
-    "try",     # 10^18
+prefixes = (  # 10^(6*x)
+    "mi",  # 10^6
+    "bi",  # 10^12
+    "try",  # 10^18
     "kwadry",  # 10^24
     "kwinty",  # 10^30
     "seksty",  # 10^36
-    "septy",   # 10^42
-    "okty",    # 10^48
-    "nony",    # 10^54
-    "decy"     # 10^60
+    "septy",  # 10^42
+    "okty",  # 10^48
+    "nony",  # 10^54
+    "decy",  # 10^60
 )
 suffixes = ("lion", "liard")  # 10^x or 10^(x+3)
 
 for idx, (p, s) in enumerate(itertools.product(prefixes, suffixes)):
     name = p + s
-    THOUSANDS[idx+2] = (name, name + 'y', name + 'ów')
+    THOUSANDS[idx + 2] = (name, name + "y", name + "ów")
 
 
 class Num2Word_PL(Num2Word_Base):
     CURRENCY_FORMS = {
-        'PLN': (
-            ('złoty', 'złote', 'złotych'), ('grosz', 'grosze', 'groszy')
-        ),
-        'EUR': (
-            ('euro', 'euro', 'euro'), ('cent', 'centy', 'centów')
-        ),
+        "PLN": (("złoty", "złote", "złotych"), ("grosz", "grosze", "groszy")),
+        "EUR": (("euro", "euro", "euro"), ("cent", "centy", "centów")),
     }
 
     def setup(self):
@@ -162,16 +154,17 @@ class Num2Word_PL(Num2Word_Base):
         self.pointword = "przecinek"
 
     def to_cardinal(self, number):
-        n = str(number).replace(',', '.')
-        if '.' in n:
-            left, right = n.split('.')
-            leading_zero_count = len(right) - len(right.lstrip('0'))
-            decimal_part = ((ZERO[0] + ' ') * leading_zero_count +
-                            self._int2word(int(right)))
-            return u'%s %s %s' % (
+        n = str(number).replace(",", ".")
+        if "." in n:
+            left, right = n.split(".")
+            leading_zero_count = len(right) - len(right.lstrip("0"))
+            decimal_part = (ZERO[0] + " ") * leading_zero_count + self._int2word(
+                int(right)
+            )
+            return "%s %s %s" % (
                 self._int2word(int(left)),
                 self.pointword,
-                decimal_part
+                decimal_part,
             )
         else:
             return self._int2word(int(n))
@@ -187,7 +180,7 @@ class Num2Word_PL(Num2Word_Base):
 
     def last_fragment_to_ordinal(self, last, words, level):
         n1, n2, n3 = get_digits(last)
-        last_two = n2*10+n1
+        last_two = n2 * 10 + n1
         if last_two == 0:
             words.append(HUNDREDS_ORDINALS[n3][level])
         elif level == 1 and last == 1:
@@ -214,11 +207,11 @@ class Num2Word_PL(Num2Word_Base):
         level = 0
         last = fragments[-1]
         while last == 0:
-            level = level+1
+            level = level + 1
             fragments.pop()
             last = fragments[-1]
         if len(fragments) > 1:
-            pre_part = self._int2word(number-(last*1000**level))
+            pre_part = self._int2word(number - (last * 1000 ** level))
             words.append(pre_part)
         self.last_fragment_to_ordinal(last, words, 0 if level == 0 else 1)
         output = " ".join(words)
@@ -257,4 +250,4 @@ class Num2Word_PL(Num2Word_Base):
             if i > 0:
                 words.append(self.pluralize(x, THOUSANDS[i]))
 
-        return ' '.join(words)
+        return " ".join(words)
