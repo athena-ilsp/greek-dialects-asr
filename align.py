@@ -83,6 +83,11 @@ def parse_arguments():
         default=False,
         help="Use this flag to save all word segments into individual .wav files",
     )
+    parser.add_argument(
+        "--delimiter",
+        default="\t",
+        help="Output file delimiter (between onset, offset, and word)",
+    )
     return parser.parse_args()
 
 
@@ -480,7 +485,7 @@ if __name__ == "__main__":
             )
 
         with open(alignments_filename, "w", encoding="utf-8") as fhandler:
-            write = csv.writer(fhandler, delimiter="\t")
+            write = csv.writer(fhandler, delimiter=args.delimiter)
 
             write.writerow(["onset", "offset", "word"])  # header
             write.writerows(alignments)
