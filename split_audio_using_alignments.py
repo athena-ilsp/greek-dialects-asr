@@ -66,8 +66,8 @@ def parse_arguments():
 def get_sentences_from_tokenizer(reference_txt, encoding):
     """use the tokenizer to fetch the sentences from a text file"""
     tokenizer_sentences = []
-    with open(reference_txt, encoding=encoding) as fhandler:
-        file_content = fhandler.read()
+    with open(reference_txt, encoding=encoding) as file_handler:
+        file_content = file_handler.read()
         # split new lines and tokenize content
         tokenizer_sentences = [line.split("\n") for line in sent_tokenize(file_content)]
 

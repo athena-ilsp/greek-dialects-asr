@@ -100,7 +100,7 @@ class SpeechToTextEvaluation:
         predicted_ids = torch.argmax(logits, dim=-1)
         return self.processor.batch_decode(predicted_ids)
 
-    def evaluate_dir(self, audio_dir, results_filename):
+    def evaluate_dir(self, audio_dir, results_filename, text_encoding, lang_code):
         """
         Collect all fnames from a dir (assuming that .mp3 and .wav are the only allowed file types)
         Transcribe them and compute the WER/CER metrics
@@ -117,8 +117,16 @@ class SpeechToTextEvaluation:
                 speech_array, _ = librosa.load(audio_fname, sr=16000)
                 transcriptions += self.transcribe(speech_array)
 
-                # normalize the reference file
-                references.append(normalize_txt(reference_fname))
+                # normalize the reference file. The lang code is important only
+                # if you want to convert numbers into words
+                references.append(
+                    normalize_txt(
+                        reference_fname,
+                        do_lowercase=True,
+                        encoding=text_encoding,
+                        lang_code=lang_code,
+                    )
+                )
             else:
                 print(
                     f"Missing reference file ({reference_fname}). Will exclude audio file \
@@ -183,6 +191,18 @@ if __name__ == "__main__":
         help="Name of csv file in which the evaluation results will be stored",
         default="results.csv",
     )
+    parser.add_argument(
+        "--txt-encoding",
+        help="Reference text encoding. It's utf-8-sig for the Pomak dataset; use utf-8 otherwise.",
+        default="utf-8-sig",
+    )
+    parser.add_argument(
+        "--lang-code",
+        help="The (two-letter) language code is only important for num2words, i.e., for the "
+        "conversion of numbers into words, which is a language-specific text normalization step. "
+        "See text_normalizer.py for more details.",
+        default="pk",
+    )
 
     # alternative models:
     # 1. classla/wav2vec2-large-slavic-parlaspeech-hr: lowest CER
@@ -201,7 +221,10 @@ if __name__ == "__main__":
         )
     if args.audio_path:
         asr_eval.evaluate_dir(
-            audio_dir=args.audio_path, results_filename=args.results_fname
+            audio_dir=args.audio_path,
+            results_filename=args.results_fname,
+            text_encoding=args.txt_encoding,
+            lang_code=args.lang_code,
         )
     elif args.dataset_name:
         asr_eval.evaluate_dataset(
