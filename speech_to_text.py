@@ -4,12 +4,7 @@ import os
 
 import librosa
 import torch
-from transformers import (
-    AutoFeatureExtractor,
-    Wav2Vec2ForCTC,
-    Wav2Vec2Processor,
-    Wav2Vec2FeatureExtractor,
-)
+from transformers import AutoFeatureExtractor, Wav2Vec2ForCTC, Wav2Vec2Processor
 
 
 def parse_arguments():
