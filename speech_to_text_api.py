@@ -1,9 +1,15 @@
+import io
+
 import librosa
-from fastapi import FastAPI, File, Form, UploadFile
+from fastapi import FastAPI, File, Form
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 from speech_to_text import SpeechToText
 
 app = FastAPI()
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 model_name = "comodoro/wav2vec2-xls-r-300m-west-slavic-cv8"
 use_cuda = True
@@ -18,12 +24,12 @@ async def create_file(file: bytes = File()):
 
 
 @app.post("/transcribe/")
-async def create_upload_file(
-    wav: UploadFile, sample_rate: int = Form(), align: bool = Form()
-):
+async def create_upload_file(wav: bytes = File(), align: bool = Form()):
     """upload a file and transcribe it"""
-    wav_contents = await wav.read()
-    speech_array, _ = librosa.load(wav_contents, sr=sample_rate)
+    # wav_contents = await wav.read()
+    print(len(wav))
+    print(type(wav))
+    speech_array, _ = librosa.load(io.BytesIO(wav), sr=16000)
     asr_results = asr_service.transcribe(
         speech_array=speech_array, include_time_offsets=align
     )
@@ -39,3 +45,54 @@ def transcribe(speech_array, include_time_offsets):
         speech_array, include_time_offsets=include_time_offsets
     )
     return transcriptions
+
+
+@app.get("/", response_class=HTMLResponse)
+async def main():
+    content = """
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <title>Transcribe a .wav file</title>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!--===============================================================================================-->
+        <link rel="stylesheet" type="text/css" href="static/css/bootstrap.min.css">
+    <!--===============================================================================================-->
+        <link rel="stylesheet" type="text/css" href="/static/css/util.css">
+        <link rel="stylesheet" type="text/css" href="/static/css/main.css">
+        <link rel="stylesheet" type="text/css" href="/static/css/main.css">
+    <!--===============================================================================================-->
+    </head>
+    <body>
+        <div class="limiter">
+            <div class="container-login100">
+                <div class="wrap-login100">
+                    <form class="login100-form validate-form" action="/transcribe/" enctype="multipart/form-data" method="post">
+                        <span class="login100-form-title p-b-26">
+                            Transcribe a .wav file
+                        </span>
+                        <div class="wrap-input100">
+                            <input name="wav" type="file">
+                        </div>
+                        <div class="wrap-input100">
+                            <input type="checkbox" id="align" name="align" checked>
+                            <label for="align">Include word alignments</label>
+                        </div>
+
+                        <div class="container-login100-form-btn">
+                            <div class="wrap-login100-form-btn">
+                                <div class="login100-form-bgbtn"></div>
+                                <button class="login100-form-btn">
+                                    Submit
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    return HTMLResponse(content=content)
