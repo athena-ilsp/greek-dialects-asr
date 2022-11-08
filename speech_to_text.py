@@ -85,7 +85,8 @@ class SpeechToText:
                 torch.cuda.empty_cache()
                 # we get CUDA mem error for these large audio files, skip them for now
                 return (
-                    f"Re-run on the CPU using the `--no-cuda` argument. Error: {error}"
+                    None,
+                    f"Error: {error}. Re-run on the CPU using the `--no-cuda` argument.",
                 )
 
         predicted_ids = torch.argmax(logits, dim=-1)

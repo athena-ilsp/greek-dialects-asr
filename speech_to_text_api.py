@@ -11,40 +11,26 @@ app = FastAPI()
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-model_name = "comodoro/wav2vec2-xls-r-300m-west-slavic-cv8"
-use_cuda = True
+model_name = "wav2vec-pomak-model"  # "comodoro/wav2vec2-xls-r-300m-west-slavic-cv8"
+use_cuda = False
 
 asr_service = SpeechToText(model_name=model_name, use_cuda=use_cuda)
-
-
-@app.post("/files/")
-async def create_file(file: bytes = File()):
-    librosa.load(file)
-    return {"file_size": len(file)}
 
 
 @app.post("/transcribe/")
 async def create_upload_file(wav: bytes = File(), align: bool = Form()):
     """upload a file and transcribe it"""
-    # wav_contents = await wav.read()
-    print(len(wav))
-    print(type(wav))
     speech_array, _ = librosa.load(io.BytesIO(wav), sr=16000)
     asr_results = asr_service.transcribe(
         speech_array=speech_array, include_time_offsets=align
     )
+    # if there is a GPU-related error, return it here
+    if asr_results[0] == None:
+        return {"text": None, "alignments": {}, "error": asr_results[1]}
+
     if align:
-        return {"text": asr_results[0], "alignments": asr_results[1]}
-    return {"text": asr_results, "alignments": {}}
-
-
-# give wav file bytes and align=True or False
-def transcribe(speech_array, include_time_offsets):
-    """transcribe a file"""
-    transcriptions = asr_service.transcribe(
-        speech_array, include_time_offsets=include_time_offsets
-    )
-    return transcriptions
+        return {"text": asr_results[0], "alignments": asr_results[1], "error": None}
+    return {"text": asr_results, "alignments": {}, "error": None}
 
 
 @app.get("/", response_class=HTMLResponse)
