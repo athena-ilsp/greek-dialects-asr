@@ -28,3 +28,51 @@ The .csv file will contain one column with the audio path, and one with the audi
 /data/scratch/filotis/studio_xanthis_16kHz/D_09_speakers_xoVY9q_n5WzHj.wav,367.130688
 /data/scratch/filotis/studio_xanthis_16kHz/D_10_speakers_xoVY9q_n5WzHj.wav,195.141938
 ```
+
+## Split audio segments into sentences
+
+You can use the `split_into_sentences_using_ref_alignments.py` script to split a large audio file into full sentences using the word alignments and the reference files. To be able to run it, install the requirements:
+
+`pip install -r requirements.txt`
+
+To run it, provide a directory with audio and reference files, and a audio with the alignments. For instance:
+
+```
+python split_into_sentences_using_ref_alignments.py --audio-dir /data/scratch/filotis/studio_xanthis_16kHz --alignments /data/scratch/filotis/wav2vec_alignment_files --output-dir pomak_sentence_segments
+```
+
+The full argument list is the following:
+
+```
+usage: split_into_sentences_using_ref_alignments.py [-h] [--wav WAV] [--ref REF] [--audio-dir AUDIO_DIR]
+                                                    --alignments ALIGNMENTS
+                                                    [--prefix-alignments PREFIX_ALIGNMENTS]
+                                                    [--delimiter-alignment DELIMITER_ALIGNMENT]
+                                                    [--output-dir OUTPUT_DIR] [--encoding ENCODING]
+
+Split large audio files into smaller ones using the alignments and a sentence tokenizer
+
+optional arguments:
+  -h, --help            show this help message and exit
+  --wav WAV             the audio file that will be segmented (default: None)
+  --ref REF             The reference txt file with the transcription (default: None)
+  --audio-dir AUDIO_DIR
+                        Path to the folder containing the original .wav file(s) and the corresponding .txt
+                        reference file(s). (default: None)
+  --alignments ALIGNMENTS
+                        Path to a single alignment file or to a folder containing multiple alignment files.
+                        (default: None)
+  --prefix-alignments PREFIX_ALIGNMENTS
+                        The prefix of the alignment file. For instance, for the reference file 'R_41_n5WzHj.txt'
+                        the alignment file is 'alignments_R_41_n5WzHj.txt' (default: alignments_)
+  --delimiter-alignment DELIMITER_ALIGNMENT
+                        The delimiter token of the alignments .csv file. (default: )
+  --output-dir OUTPUT_DIR
+                        The output dir that will contain all audio segments (default: audio_aligned_segments)
+  --encoding ENCODING   The default encoding for Pomak is utf-8-sig. For most languages it should be utf-8
+                        (default: utf-8-sig)
+```
+
+However, it is recommended that you use the **silent pause segmentor script** that only requires the alignment files:
+
+[https://gitlab.com/ilsp-spmd-all/filotis/silent-pause-segmentation](https://gitlab.com/ilsp-spmd-all/filotis/silent-pause-segmentation)
