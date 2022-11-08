@@ -11,7 +11,7 @@ app = FastAPI()
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-model_name = "wav2vec-pomak-model"  # "comodoro/wav2vec2-xls-r-300m-west-slavic-cv8"
+model_name = "wav2vec2-pomak-model"  # "comodoro/wav2vec2-xls-r-300m-west-slavic-cv8"
 use_cuda = False
 
 asr_service = SpeechToText(model_name=model_name, use_cuda=use_cuda)
