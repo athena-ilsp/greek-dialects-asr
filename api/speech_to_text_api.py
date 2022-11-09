@@ -1,10 +1,10 @@
 import io
+from typing import Union
 
 import librosa
 from fastapi import FastAPI, File, Form
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from typing import Optional, Union
 
 from speech_to_text import SpeechToText
 
@@ -19,17 +19,16 @@ asr_service = SpeechToText(model_name=model_name, use_cuda=use_cuda)
 
 
 @app.post("/transcribe/")
-async def create_upload_file(wav: bytes = File(), align: Union[bool, None] = Form(default=False)):
+async def create_upload_file(
+    wav: bytes = File(), align: Union[bool, None] = Form(default=False)
+):
     """upload a file and transcribe it"""
-    print(align)
-    if not align:
-        align = False
     speech_array, _ = librosa.load(io.BytesIO(wav), sr=16000)
     asr_results = asr_service.transcribe(
         speech_array=speech_array, include_time_offsets=align
     )
     # if there is a GPU-related error, return it here
-    if asr_results[0] == None:
+    if asr_results[0] is None:
         return {"text": None, "alignments": {}, "error": asr_results[1]}
 
     if align:
@@ -39,6 +38,7 @@ async def create_upload_file(wav: bytes = File(), align: Union[bool, None] = For
 
 @app.get("/", response_class=HTMLResponse)
 async def main():
+    """the default API entrypoint is an HTML form"""
     content = """
     <!DOCTYPE html>
     <html lang="en">
