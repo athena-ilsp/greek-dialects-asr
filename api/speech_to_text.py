@@ -65,7 +65,6 @@ class SpeechToText:
         # the tokenizer configs, on the other hand, are not inside the checkpoint
         self.processor = Wav2Vec2Processor.from_pretrained(model_name)
         self.feature_extractor = AutoFeatureExtractor.from_pretrained(local_model_name)
-
     def transcribe(self, speech_array, include_time_offsets):
         """transcribe an audio array
         @speech_array: a speech array, loaded using librosa

@@ -4,6 +4,7 @@ import librosa
 from fastapi import FastAPI, File, Form
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from typing import Optional, Union
 
 from speech_to_text import SpeechToText
 
@@ -11,15 +12,18 @@ app = FastAPI()
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-model_name = "wav2vec2-pomak-model"  # "comodoro/wav2vec2-xls-r-300m-west-slavic-cv8"
+model_name = "wav2vec2-pomak-model"
 use_cuda = False
 
 asr_service = SpeechToText(model_name=model_name, use_cuda=use_cuda)
 
 
 @app.post("/transcribe/")
-async def create_upload_file(wav: bytes = File(), align: bool = Form()):
+async def create_upload_file(wav: bytes = File(), align: Union[bool, None] = Form(default=False)):
     """upload a file and transcribe it"""
+    print(align)
+    if not align:
+        align = False
     speech_array, _ = librosa.load(io.BytesIO(wav), sr=16000)
     asr_results = asr_service.transcribe(
         speech_array=speech_array, include_time_offsets=align

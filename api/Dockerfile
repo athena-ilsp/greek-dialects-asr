@@ -5,7 +5,7 @@ RUN apt-get update -y && \
 
 WORKDIR /code
  
-COPY ./requirements-api.txt /code/requirements.txt
+COPY ./requirements.txt /code/requirements.txt
 
 # install the requirements
 RUN pip install --no-cache-dir --upgrade -r /code/requirements.txt
@@ -16,7 +16,7 @@ COPY ./speech_to_text.py /code/speech_to_text.py
 # copy the template css files
 COPY ./static /code/static
 # copy the model
-COPY ./wav2vec2-pomak-12h-studio/ /code/wav2vec2-pomak-model
+#COPY ./wav2vec2-pomak-12h-studio/ /code/wav2vec2-pomak-model
 
 # run the app
 CMD ["uvicorn", "speech_to_text_api:app", "--host", "0.0.0.0", "--port", "18048"]
