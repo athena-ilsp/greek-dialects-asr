@@ -19,14 +19,33 @@ def create_dataset_csv(
     do_lowercase,
     encoding,
     lang_code,
+    excluded_strings,
 ):
     """Create a csv containing the normalized reference and the speech arrays.
     @corpus_path: the path containing wav/mp3 files and their reference txt files
-    @dataset_name: the output csv dataset name"""
+    @dataset_name: the output csv dataset name
+    @duration_threshold: if the threshold is >0, all audio files that have longer duration
+                        than the threshold (in seconds) will be excluded
+    @split_training_fraction: if given, the dataset will be split into training and test set.
+                              For instance, if split_training_fraction is 0.85, the training set
+                              will be 85% of the full dataset and the rest 15% will be the testset
+    @seed: Use a seed to be able to replicate the dataset generation
+    @preprocess: If False, skip text pre-processing and load the reference text as is
+    @do_lowercase: Whether to lowercase the reference text
+    @encoding: For most texts it's utf-8. For Pomak it was utf-8-sig
+    @lang_code: "pk" for Pomak, "en" for English etc. It is only needed for number-into-words conversion
+                during text preprocessing.
+    @excluded_strings: List containing audio file substrings that will be excluded from the dataset.
+                       This is useful, for instance, if you want to exclude a speaker or a specific file ."""
     audio_paths = Path(corpus_path).rglob("*.[wm][ap][v3]")  # wav or mp3
     normalized_ref = []
     paths = []
     for audio_fname in audio_paths:
+        if excluded_strings:
+            # ignore audio files containing one or more excluded strings
+            if any(pattern in str(audio_fname) for pattern in excluded_strings):
+                print("Skipping:", audio_fname)
+                continue
         if duration_threshold:
             duration = librosa.get_duration(filename=audio_fname)
             if duration > duration_threshold:
@@ -134,6 +153,14 @@ def parse_arguments():
         help="Use this flag to disable text lowercasing when pre-processing. The destination value "
         "is 'lowercase' which, by default, is set to True.",
     )
+    parser.add_argument(
+        "--exclude-files",
+        nargs="*",
+        default=None,
+        help="To exclude certain speakers or file ids from the dataset, give the corresponding speaker/file ids. "
+        "For instance, --exclude-speakers 9G75fk will exclude all files from speaker 9G75fk. "
+        "--exclude-speakers 9G75fk R_01 will additionally exclude the audio file R_01 by any speaker",
+    )
     return parser.parse_args()
 
 
@@ -151,4 +178,5 @@ if __name__ == "__main__":
         do_lowercase=args.lowercase,
         encoding=args.encoding,
         lang_code=args.lang_code,
+        excluded_strings=args.exclude_files,
     )
