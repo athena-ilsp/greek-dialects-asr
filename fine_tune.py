@@ -130,17 +130,24 @@ class Wav2VecFineTuner:
             gradient_accumulation_steps=2,
             gradient_checkpointing=True,  # to save GPU mem
             eval_accumulation_steps=4,
-            evaluation_strategy="epoch",  # or steps
-            save_steps=100,
-            eval_steps=100,
             num_train_epochs=100,  # was: 30
-            fp16=False,  # set to False to save mem # not no_cuda,  # can only use with CUDA
-            logging_steps=200,  # was: 10
+            fp16=False,  # set to False to save mem. Can only use with CUDA
+            logging_steps=200,
             learning_rate=1e-3,  # was: 3e-4,
             warmup_steps=500,
             save_total_limit=2,
             no_cuda=no_cuda,  # added
             optim="adamw_torch",  # added because the default ("adamw_hf") throws a warning
+            log_level="debug",
+            seed=42,  # we can add the seed to the arguments
+            load_best_model_at_end=True,  # loads best model after training
+            # for the above to work, `save_strategy` needs to be the same as `eval_strategy`;
+            # if it's steps (instead of epoch), `save_steps` must be a round multiple of eval_steps
+            save_strategy="epoch",
+            evaluation_strategy="epoch",
+            metric_for_best_model="eval_loss",
+            # set to True if metric_for_best_model is set to value other than "loss" or "eval_loss"
+            greater_is_better=False,
         )
 
     def prepare_dataset(self, batch, sampling_rate=16000):
