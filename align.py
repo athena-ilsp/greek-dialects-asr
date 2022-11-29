@@ -50,10 +50,14 @@ def parse_arguments():
         "--sample-rate", "-sr", default=16000, help="The wav audio file sample rate"
     )
     parser.add_argument(
-        "--wav", type=str, help="the audio file that will be aligned",
+        "--wav",
+        type=str,
+        help="the audio file that will be aligned",
     )
     parser.add_argument(
-        "--ref", type=str, help="The reference txt file with the transcription",
+        "--ref",
+        type=str,
+        help="The reference txt file with the transcription",
     )
     parser.add_argument(
         "--align-folder",
@@ -124,11 +128,11 @@ class Point:
 
 def backtrack(trellis, emission, tokens, blank_id=0):
     """Note: j and t are indices for trellis, which has extra dimensions
-        for time and tokens at the beginning.
-        When refering to time frame index `T` in trellis,
-        the corresponding index in emission is `T-1`.
-        Similarly, when refering to token index `J` in trellis,
-        the corresponding index in transcript is `J-1`."""
+    for time and tokens at the beginning.
+    When refering to time frame index `T` in trellis,
+    the corresponding index in emission is `T-1`.
+    Similarly, when refering to token index `J` in trellis,
+    the corresponding index in transcript is `J-1`."""
     j = trellis.size(1) - 1
     t_start = torch.argmax(trellis[:, j]).item()
 
@@ -331,7 +335,10 @@ def get_emissions(processor, model, device, waveform):
     # the expected audio file is a 16kHz mono wav. If you use a stereo channel,
     # the expected input is waveform[0, :] instead of waveform[:]
     inputs = processor(
-        waveform[:], sampling_rate=16_000, return_tensors="pt", padding=True,
+        waveform[:],
+        sampling_rate=16_000,
+        return_tensors="pt",
+        padding=True,
     ).to(device)
     with torch.inference_mode():
         logits = model(

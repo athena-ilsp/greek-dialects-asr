@@ -42,10 +42,10 @@ MONTHS = {
 
 def number_conversion(number, lang):
     """num2words function that throws a warning in case the number-to-language rules
-       haven't been defined for this language code; in that case, the original
-       number will be returned
-       @number: the number integer
-       @lang: the language code (2 characters, e.g., 'pk' for Pomak)"""
+    haven't been defined for this language code; in that case, the original
+    number will be returned
+    @number: the number integer
+    @lang: the language code (2 characters, e.g., 'pk' for Pomak)"""
     try:
         return num2words(number, lang=lang)
     except NotImplementedError:

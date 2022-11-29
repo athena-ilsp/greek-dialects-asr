@@ -85,20 +85,28 @@ class Wav2VecFineTuner:
         # "classla/wav2vec2-large-slavic-parlaspeech-hr"
         local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
         if not os.path.isfile(f"{local_pretrained}/pytorch_model.bin"):
-            sys.exit(
-                "Please make sure you have downloaded the pre-trained model locally by running "
-                f"the following command: git clone https://huggingface.co/{pretrained_model} \n"
-                "If the model is not downloaded correctly, you may need to install "
-                "Git Large File Storage (LFS) as well: git lfs install"
+            print(
+                "The pre-trained model was not found locally. Downloading automatically "
+                f"from: git clone https://huggingface.co/{pretrained_model}"
             )
+            from git import Repo
+
+            Repo.clone_from(
+                f"https://huggingface.co/{pretrained_model}", local_pretrained
+            )
+
+            print("Downloaded successfully.")
+
         state_dict = torch.load(
             f"{local_pretrained}/pytorch_model.bin", map_location="cpu"
         )
         # the vocab size doesn't (always) match the original model;
         # remove the old LM head manually to initialise a new one
         # otherwise you'll get a size mismatch for lm_head.bias for the new vocabulary size
-        state_dict.pop("lm_head.weight")
-        state_dict.pop("lm_head.bias")
+        if "lm_head.weight" in state_dict:
+            state_dict.pop("lm_head.weight")
+        if "lm_head.bias" in state_dict:
+            state_dict.pop("lm_head.bias")
 
         # We might need to adapt some hyperparams, esp. dropout values. Current values
         # (dropout rate, layer dropout, learning rate) are based on https://arxiv.org/abs/1904.08779
