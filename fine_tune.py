@@ -87,7 +87,7 @@ class Wav2VecFineTuner:
         if not os.path.isfile(f"{local_pretrained}/pytorch_model.bin"):
             print(
                 "The pre-trained model was not found locally. Downloading automatically "
-                f"from: git clone https://huggingface.co/{pretrained_model}"
+                f"from: https://huggingface.co/{pretrained_model}"
             )
             from git import Repo
 
@@ -138,12 +138,12 @@ class Wav2VecFineTuner:
             gradient_accumulation_steps=2,
             gradient_checkpointing=True,  # to save GPU mem
             eval_accumulation_steps=4,
-            num_train_epochs=100,  # was: 30
+            num_train_epochs=30,  # found via load_best_model_at_end, I initially let it run for 100 epochs
             fp16=False,  # set to False to save mem. Can only use with CUDA
             logging_steps=200,
             learning_rate=1e-3,  # was: 3e-4,
             warmup_steps=500,
-            save_total_limit=2,
+            save_total_limit=2,  # Only last 2 models are saved. Older ones are deleted.
             no_cuda=no_cuda,  # added
             optim="adamw_torch",  # added because the default ("adamw_hf") throws a warning
             log_level="debug",
@@ -153,8 +153,8 @@ class Wav2VecFineTuner:
             # if it's steps (instead of epoch), `save_steps` must be a round multiple of eval_steps
             save_strategy="epoch",
             evaluation_strategy="epoch",
-            metric_for_best_model="eval_loss",
-            # set to True if metric_for_best_model is set to value other than "loss" or "eval_loss"
+            metric_for_best_model="eval_wer",  # could also be "eval_loss"
+            # set to True if metric_for_best_model is set to a value that you're trying to maximize
             greater_is_better=False,
         )
 
