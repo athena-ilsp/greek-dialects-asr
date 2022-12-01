@@ -24,7 +24,7 @@ class Num2Word_EN(lang_EU.Num2Word_EU):
     def set_high_numwords(self, high):
         max = 3 + 3 * len(high)
         for word, n in zip(high, range(max, 3, -3)):
-            self.cards[10 ** n] = word + "illion"
+            self.cards[10**n] = word + "illion"
 
     def setup(self):
         super(Num2Word_EN, self).setup()

@@ -9,39 +9,39 @@ Given a path that contains the audio files (.wav or .mp3) and the corresponding 
 ```python create_dataset.py -h```
 
 ```
-usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model [-h] 
---corpus-dir CORPUS_DIR --dataset-name DATASET_NAME
-[--split-training-fraction SPLIT_TRAINING_FRACTION]
-[--seed SEED]
-[--encoding ENCODING] [--lang-code LANG_CODE] [--no-preprocessing]
-[--no-lowercasing]
+usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model [-h] --corpus-dir CORPUS_DIR --dataset-name
+                                                                                                                  DATASET_NAME [--cutoff-duration CUTOFF_DURATION]
+                                                                                                                  [--split-training-fraction SPLIT_TRAINING_FRACTION]
+                                                                                                                  [--seed SEED] [--encoding ENCODING]
+                                                                                                                  [--lang-code LANG_CODE] [--no-preprocessing]
+                                                                                                                  [--no-lowercasing]
+                                                                                                                  [--exclude-files [EXCLUDE_FILES ...]]
 
-optional arguments:
+options:
   -h, --help            show this help message and exit
   --corpus-dir CORPUS_DIR
-                        A path to the corpus containing the audio files (*.wav) and the respective reference files (*.txt). E.g., /data/scratch/filotis/studio/ on asimov
-                        (default: None)
+                        A path to the corpus containing the audio files (*.wav) and the respective reference files (*.txt). E.g., /data/scratch/filotis/studio/ on
+                        asimov (default: None)
   --dataset-name DATASET_NAME
-                        The csv name of the output dataset. If used together with --split-training-fraction, the prefix 'test' and 'training' will be added to the name.
-                        (default: None)
+                        The csv name of the output dataset. If used together with --split-training-fraction, the prefix 'test' and 'training' will be added to the
+                        name. (default: None)
+  --cutoff-duration CUTOFF_DURATION
+                        Only include audio segments that have a total duration less than the threshold (in seconds). (default: None)
   --split-training-fraction SPLIT_TRAINING_FRACTION
-                        To split the dataset into training and test datasets,
-                        choose a fraction for the training set split. If you
-                        don't want to split the dataset at all, leave the
-                        default '1.0' for the training fraction. (default:
-                        1.0)
-  --seed SEED           This is used for reproducability together with the
-                        training fraction when splitting into training and
-                        test sets (default: 42)
-  --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak, or utf-8
-                        for other languages (default: utf-8-sig)
+                        To split the dataset into training and test datasets, choose a fraction for the training set split. If you don't want to split the dataset at
+                        all, leave the default '1.0' for the training fraction. (default: 1.0)
+  --seed SEED           This is used for reproducability together with the training fraction when splitting into training and test sets (default: 42)
+  --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak, or utf-8 for other languages (default: utf-8-sig)
   --lang-code LANG_CODE
-                        Language code; it is mainly needed for number/date
-                        conversion. (default: pk)
-  --no-preprocessing    Use this flag if the transcript is already preprocessed. The destination value is 
-                        'preprocess' which, by default, is set to True. (default: True)
-  --no-lowercasing      Use this flag to disable text lowercasing when pre-processing. The destination value is 
-                        'lowercase' which, by default, is set to True. (default: True)
+                        Language code; it is mainly needed for number/date conversion. (default: pk)
+  --no-preprocessing    Use this flag if the transcript is already preprocessed. The destination value is 'preprocess' which, by default, is set to True. (default:
+                        True)
+  --no-lowercasing      Use this flag to disable text lowercasing when pre-processing. The destination value is 'lowercase' which, by default, is set to True.
+                        (default: True)
+  --exclude-files [EXCLUDE_FILES ...]
+                        To exclude certain speakers or file ids from the dataset, give the corresponding speaker/file ids. For instance, --exclude-speakers 9G75fk will
+                        exclude all files from speaker 9G75fk. --exclude-speakers 9G75fk R_01 will additionally exclude the audio file R_01 by any speaker (default:
+                        None)
 ```
 
 For instance:
@@ -59,17 +59,23 @@ will create a training set (`training_pomak_web_voice_collection.csv`) with 85% 
 The dataset files are in the following format:
 
 ```csv
-sentence,path
-hóǧena víka,/data/scratch/filotis/audio_segments/16000/R_78_NK9dIF_35.wav
-alá agýna némom níta annók fránka,/data/scratch/filotis/audio_segments/16000/R_52_NK9dIF_13.wav
-žábana flíza faf bunáren,/data/scratch/filotis/audio_segments/16000/R_08_n5WzHj_10.wav
-da jé zǿmiš da só ažónite,/data/scratch/filotis/audio_segments/16000/R_04_n5WzHj_46.wav
-níta nǽko drúgo rábato da právi,/data/scratch/filotis/audio_segments/16000/R_32_n5WzHj_45.wav
-i dal je rábato i dečǿmne mu,/data/scratch/filotis/audio_segments/16000/R_25_xoVY9q_151.wav
+path,sentence
+/data/scratch/filotis/audio_segments/16000/R_78_NK9dIF_35.wav,hóǧena víka
+/data/scratch/filotis/audio_segments/16000/R_52_NK9dIF_13.wav,alá agýna némom níta annók fránka
+/data/scratch/filotis/audio_segments/16000/R_08_n5WzHj_10.wav,žábana flíza faf bunáren
+/data/scratch/filotis/audio_segments/16000/R_04_n5WzHj_46.wav,da jé zǿmiš da só ažónite
+/data/scratch/filotis/audio_segments/16000/R_32_n5WzHj_45.wav,níta nǽko drúgo rábato da právi
+/data/scratch/filotis/audio_segments/16000/R_25_xoVY9q_151.wav,i dal je rábato i dečǿmne mu
 ```
 
 In case the GPU cannot handle large audio segments when fine-tuning, you can add a duration cut-off threshold to only include audio segments that have a maximum duration (in seconds).
-To add this option, use the `--cutoff-duration` flag. For instance, `--cutoff-duration 25` will exclude from the dataset audio segments that are longer than 25".
+To add this option, use the `--cutoff-duration` flag. For instance, `--cutoff-duration 30` will exclude from the dataset audio segments that are longer than 30".
+
+# Exclude certain speakers or audio files from the dataset
+
+If you want to exclude a certain speaker or audio file pattern, provide a speaker id or a list of string after the `--exclude-files` flag.
+
+For instance, `--exclude-files n5WzHj R_32` will exclude all files by speaker `n5WzHj` AND any files with the id `R_32`, even if they were read by another speaker.
 
 # How to create a dataset in other languages:
 
@@ -100,34 +106,36 @@ To adapt a model on your own data, use the above generated csv dataset file and 
 ```python fine_tune.py -h```
 
 ```
-usage: Script to fine-tune a wav2vec model [-h] [--pretrained-model PRETRAINED_MODEL] [--output-model OUTPUT_MODEL] [--vocab-json-file VOCAB_JSON_FILE] [--word-delimiter-token WORD_DELIMITER_TOKEN] [--dataset-name DATASET_NAME] [--cuda]
+usage: Script to fine-tune a wav2vec model [-h] [--pretrained-model PRETRAINED_MODEL] --output-model OUTPUT_MODEL
+[--word-delimiter-token WORD_DELIMITER_TOKEN] --training-dataset-name TRAINING_DATASET_NAME --test-dataset-name TEST_DATASET_NAME [--no-cuda]
 
-optional arguments:
+options:
   -h, --help            show this help message and exit
   --pretrained-model PRETRAINED_MODEL
                         The model that will be fine-tuned (default: classla/wav2vec2-large-slavic-parlaspeech-hr)
   --output-model OUTPUT_MODEL
-                        The name of the resulting fine-tuned model (default: ./wav2vec2-pomak-demo)
-  --vocab-json-file VOCAB_JSON_FILE
-                        The name of the vocabulary output file. (default: vocab.json)
+                        The name of the resulting fine-tuned model (default: None)
   --word-delimiter-token WORD_DELIMITER_TOKEN
-                        The token separating words. You might want to use a pipe instead of a space to make it more visible (default: |)
-  --dataset-name DATASET_NAME
-                        The file name of the .csv dataset containing the normalized reference text and the audio file path (default: None)
-  --cuda                Whether to use the GPU (default: False)
+                        The token separating words in the model. The default is a pipe instead of a space to make it more visible (default: |)
+  --training-dataset-name TRAINING_DATASET_NAME
+                        The file name of the .csv training dataset containing the normalized reference text and the audio file path. See: create_dataset.py (default:
+                        None)
+  --test-dataset-name TEST_DATASET_NAME
+                        The file name of the .csv test dataset containing the normalized reference text and the audio file path. See: create_dataset.py (default: None)
+  --no-cuda             Whether to use the CPU only (default: False)
 ```
 
 For instance:
 
-```python fine-tune --dataset-name pomak_web_voice_collection.csv```
+```python fine-tune --training-dataset-name training_pomak_web_voice_collection.csv --test-dataset-name test_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo```
 
 If you want to train a different model, use the `--pretrained-model` flag:
 
-```python fine-tune --pretrained-model facebook/wav2vec2-large-xlsr-53 --dataset-name pomak_web_voice_collection.csv --output-model ./pomak-wav2vec2-large-xlsr-53```
+```python fine-tune --pretrained-model facebook/wav2vec2-large-xlsr-53 --training-dataset-name training_pomak_web_voice_collection.csv --test-dataset-name test_pomak_web_voice_collection.csv --output-model wav2vec2-large-xlsr-53-pomak```
 
-The default word delimiter token is the pipe. If you want to change it to a blank space, use this flag: ```---word-delimiter-token ' '```
+The default word delimiter token is the pipe. If you want to change it to a blank space, use this flag: `---word-delimiter-token ' '`
 
-To make use of the GPUs, use the ```--cuda``` flag.
+In the unlikely case you want to train the model on a CPU-only, use the `--no-cuda` flag.
 
 
 ## Align a .wav file to its reference text

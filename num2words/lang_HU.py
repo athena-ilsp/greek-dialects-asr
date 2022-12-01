@@ -101,7 +101,7 @@ class Num2Word_HU(lang_EU.Num2Word_EU):
             out = self.tens_to_cardinal(value)
         elif value < 1000:
             out = self.hundreds_to_cardinal(value)
-        elif value < 10 ** 6:
+        elif value < 10**6:
             out = self.thousands_to_cardinal(value)
         else:
             out = self.big_number_to_cardinal(value)

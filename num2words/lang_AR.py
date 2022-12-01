@@ -57,7 +57,7 @@ ARABIC_ONES = [
 
 class Num2Word_AR(object):
     errmsg_too_big = "Too large"
-    max_num = 10 ** 36
+    max_num = 10**36
 
     def __init__(self):
         self.number = 0

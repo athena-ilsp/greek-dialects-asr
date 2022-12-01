@@ -67,7 +67,7 @@ class Num2Word_EU(Num2Word_Base):
 
         for word, n in zip(high, range(cap, 3, -6)):
             if self.GIGA_SUFFIX:
-                self.cards[10 ** n] = word + self.GIGA_SUFFIX
+                self.cards[10**n] = word + self.GIGA_SUFFIX
 
             if self.MEGA_SUFFIX:
                 self.cards[10 ** (n - 3)] = word + self.MEGA_SUFFIX

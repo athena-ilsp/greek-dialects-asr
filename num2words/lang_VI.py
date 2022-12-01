@@ -116,9 +116,9 @@ class Num2Word_VI(object):
             return self._convert_nn(val)
         if val < 1000:
             return self._convert_nnn(val)
-        for (didx, dval) in ((v - 1, 1000 ** v) for v in range(len(denom))):
+        for (didx, dval) in ((v - 1, 1000**v) for v in range(len(denom))):
             if dval > val:
-                mod = 1000 ** didx
+                mod = 1000**didx
                 lval = val // mod
                 r = val - (lval * mod)
 

@@ -214,19 +214,13 @@ def parse_arguments():
 
     parser.add_argument(
         "--pretrained-model",
-        # default="facebook/wav2vec2-large-xlsr-53",
         default="classla/wav2vec2-large-slavic-parlaspeech-hr",
         help="The model that will be fine-tuned",
     )
     parser.add_argument(
         "--output-model",
-        default="./wav2vec2-pomak-demo",
+        required=True,
         help="The name of the resulting fine-tuned model",
-    )
-    parser.add_argument(
-        "--vocab-json-file",
-        default="vocab.json",
-        help="The name of the vocabulary output file.",
     )
     parser.add_argument(
         "--word-delimiter-token",
@@ -237,13 +231,13 @@ def parse_arguments():
     parser.add_argument(
         "--training-dataset-name",
         help="The file name of the .csv training dataset containing the "
-        "normalized reference text and the audio file path",
+        "normalized reference text and the audio file path. See: create_dataset.py",
         required=True,
     )
     parser.add_argument(
         "--test-dataset-name",
         help="The file name of the .csv test dataset containing the "
-        "normalized reference text and the audio file path",
+        "normalized reference text and the audio file path. See: create_dataset.py",
         required=True,
     )
     parser.add_argument(
@@ -363,11 +357,11 @@ if __name__ == "__main__":
     create_vocab_dict(
         references=training_dataset["sentence"],
         word_delimiter=args.word_delimiter_token,
-        vocab_fname=args.vocab_json_file,
+        vocab_fname="tmp_vocab.json",
     )
 
     ft_trainer = Wav2VecFineTuner(
-        vocab_json_file=args.vocab_json_file,
+        vocab_json_file="tmp_vocab.json",
         word_delimiter_token=args.word_delimiter_token,
         pretrained_model=args.pretrained_model,
         output_model_name=args.output_model,
@@ -386,3 +380,7 @@ if __name__ == "__main__":
 
     # start training
     ft_trainer.train_model(training_set=training_dataset, test_set=test_dataset)
+
+    # remove temporary vocab.json at the end of training
+    if os.path.exists("tmp_vocab.json"):
+        os.remove("tmp_vocab.json")

@@ -49,7 +49,7 @@ class Num2Word_ID:
     errmsg_floatord = "Cannot treat float number as ordinal"
     errmsg_negord = "Cannot treat negative number as ordinal"
     errmsg_toobig = "Too large"
-    max_num = 10 ** 36
+    max_num = 10**36
 
     def split_by_koma(self, number):
         return str(number).split(".")

@@ -783,7 +783,7 @@ class Num2Word_TR(Num2Word_Base):
         return wrd
 
     def to_splitnum(self, val):
-        float_digits = str(int(val * 10 ** self.precision))
+        float_digits = str(int(val * 10**self.precision))
         if not int(val) == 0:
             self.integers_to_read = [
                 str(int(val)),

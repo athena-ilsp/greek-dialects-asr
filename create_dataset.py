@@ -88,44 +88,44 @@ def create_dataset_csv(
 def parse_arguments():
     """helper script to parse command line arguments"""
     parser = argparse.ArgumentParser(
-        "Script to create a dataset in a csv format in order to \
-        use it with the dataloader when fine-tuning a model",
+        "Script to create a dataset in a csv format in order to "
+        "use it with the dataloader when fine-tuning a model",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
 
     parser.add_argument(
         "--corpus-dir",
         type=str,
-        help="A path to the corpus containing the audio files (*.wav) and the respective \
-            reference files (*.txt). E.g., /data/scratch/filotis/studio/ on asimov",
+        help="A path to the corpus containing the audio files (*.wav) and the respective "
+        "reference files (*.txt). E.g., /data/scratch/filotis/studio/ on asimov",
         required=True,
     )
     parser.add_argument(
         "--dataset-name",
-        help="The csv name of the output dataset. If used together with --split-training-fraction, \
-            the prefix 'test' and 'training' will be added to the name.",
+        help="The csv name of the output dataset. If used together with --split-training-fraction, "
+        "the prefix 'test' and 'training' will be added to the name.",
         required=True,
     )
     parser.add_argument(
         "--cutoff-duration",
         type=float,
-        help="Only include audio segments that have a total duration less \
-            than the threshold (in seconds).",
+        help="Only include audio segments that have a total duration less "
+        "than the threshold (in seconds).",
     )
     parser.add_argument(
         "--split-training-fraction",
         default=1.0,
         type=float,
-        help="To split the dataset into training and test datasets, choose a fraction for the \
-            training set split. If you don't want to split the dataset at all, leave the \
-                default '1.0' for the training fraction.",
+        help="To split the dataset into training and test datasets, choose a fraction for the "
+        "training set split. If you don't want to split the dataset at all, leave the "
+        "default '1.0' for the training fraction.",
     )
     parser.add_argument(
         "--seed",
         default=42,
         type=int,
-        help="This is used for reproducability together with the training \
-            fraction when splitting into training and test sets",
+        help="This is used for reproducability together with the training "
+        "fraction when splitting into training and test sets",
     )
     parser.add_argument(
         "--encoding",
