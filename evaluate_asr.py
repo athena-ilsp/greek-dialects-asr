@@ -5,6 +5,7 @@ Script to evaluate audio files using a transformer model
 import argparse
 import csv
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -59,13 +60,21 @@ def compute_metrics(references, transcriptions, results_fname, audio_fnames=None
             writer.writerow([fname, reference, prediction, tmp_wer, tmp_cer])
 
 
+def sorted_alphanumerically(l):
+    """Sort in an alphanumeric manner. Otherwise checkpoint-9925
+    will be considered more recent than checkpoint-11910"""
+    convert = lambda text: int(text) if text.isdigit() else text
+    alphanum_key = lambda key: [convert(c) for c in re.split("([0-9]+)", key)]
+    return sorted(l, key=alphanum_key)
+
+
 class SpeechToTextEvaluation:
     """
     Class that loads a huggingface model, transcribes all files
     in a directory and evaluates them.
     """
 
-    def __init__(self, model_name, use_cuda=False):
+    def __init__(self, model_name, model_checkpoint=None, use_cuda=True):
         """Load model and processor"""
         # load one of the hugging face models
         self.device = torch.device(
@@ -77,8 +86,13 @@ class SpeechToTextEvaluation:
                 i for i in os.listdir(local_model_name) if i.startswith("checkpoint")
             ]
             if suffix:
+                if model_checkpoint:
+                    # get the specific checkpoint that was specified
+                    suffix_id = [ch for ch in suffix if model_checkpoint in ch][0]
+                else:  # if it wasn't specified, just get the latest
+                    suffix_id = sorted_alphanumerically(suffix)[-1]
                 # if there are multiple, get the last checkpoint
-                local_model_name = os.path.join(local_model_name, sorted(suffix)[-1])
+                local_model_name = os.path.join(local_model_name, suffix_id)
                 print("Using checkpoint:", local_model_name)
         self.model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(self.device)
         # the tokenizer configs, on the other hand, are not inside the checkpoint
@@ -87,7 +101,9 @@ class SpeechToTextEvaluation:
     def transcribe(self, speech_array):
         """transcribe an audio array"""
         inputs = self.processor(
-            [speech_array], sampling_rate=16_000, return_tensors="pt"  # , padding=True
+            [speech_array],
+            sampling_rate=16_000,
+            return_tensors="pt",  # padding=True
         ).to(self.device)
         with torch.no_grad():
             logits = self.model(
@@ -178,11 +194,17 @@ if __name__ == "__main__":
         "--model",
         "-m",
         help="Name of the transformer model",
-        default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
+        default="classla/wav2vec2-large-slavic-parlaspeech-hr",
+    )
+    parser.add_argument(
+        "--checkpoint-id",
+        help="In case there are several model checkpoints, you can specify which one to use. "
+        "If left empty, the latest checkpoint will be used.",
+        default=None,
     )
     parser.add_argument(
         "--no-cuda",
-        help="Whether to use the CPU only",
+        help="Use this flag if you want to evaluate on CPU only",
         default=False,
         action="store_true",
     )
@@ -213,7 +235,11 @@ if __name__ == "__main__":
     # 4. facebook/wav2vec2-base-960h: generic wav2vec model (terrible for pomak)
     args = parser.parse_args()
 
-    asr_eval = SpeechToTextEvaluation(model_name=args.model, use_cuda=not args.no_cuda)
+    asr_eval = SpeechToTextEvaluation(
+        model_name=args.model,
+        model_checkpoint=args.checkpoint_id,
+        use_cuda=not args.no_cuda,
+    )
     if not (args.audio_path or args.dataset_name):
         sys.exit(
             "You need to either provide a dataset (--dataset-name) or a path to a \
