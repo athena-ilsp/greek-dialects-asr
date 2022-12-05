@@ -1,6 +1,7 @@
 """Helper script to create a dataset with a pre-processed reference text and the wav file path"""
 import argparse
 import os
+import sys
 from pathlib import Path
 
 import librosa
@@ -13,7 +14,10 @@ def create_dataset_csv(
     corpus_path,
     dataset_name,
     duration_threshold,
-    split_training_fraction,
+    split_dataset,
+    training_decimal_fraction,
+    eval_decimal_fraction,
+    test_decimal_fraction,
     seed,
     preprocess,
     do_lowercase,
@@ -26,9 +30,12 @@ def create_dataset_csv(
     @dataset_name: the output csv dataset name
     @duration_threshold: if the threshold is >0, all audio files that have longer duration
                         than the threshold (in seconds) will be excluded
-    @split_training_fraction: if given, the dataset will be split into training and test set.
-                              For instance, if split_training_fraction is 0.85, the training set
-                              will be 85% of the full dataset and the rest 15% will be the testset
+    @split_dataset: if True, the dataset will be split into training, eval, and test set.
+                    The exact decimal fractions are determined via the following three arguments.
+    @training_decimal_fraction: For instance, if split_training_fraction is 0.8, the training set
+                                will be 8)% of the full dataset. The "training_" prefix will be added.
+    @eval_decimal_fraction: Fraction of the evaluation set. The "eval_" prefix will be added.
+    @test_decimal_fraction: Fraction of the test set. The "test_" prefix will be added.
     @seed: Use a seed to be able to replicate the dataset generation
     @preprocess: If False, skip text pre-processing and load the reference text as is
     @do_lowercase: Whether to lowercase the reference text
@@ -74,14 +81,33 @@ def create_dataset_csv(
     dataset = pd.DataFrame({"path": paths, "sentence": normalized_ref})
     # write to csv without an index column
 
-    if split_training_fraction < 1.0:
-        training_set = dataset.sample(frac=split_training_fraction, random_state=seed)
+    if split_dataset:
+        if (
+            training_decimal_fraction + eval_decimal_fraction + test_decimal_fraction
+            != 1
+        ):
+            sys.exit(
+                "Make sure that the total decimal fraction of the training, evaluation, "
+                " and test set splits are 1.0. Current sum: "
+                f"{training_decimal_fraction + eval_decimal_fraction + test_decimal_fraction}"
+            )
+        training_set = dataset.sample(frac=training_decimal_fraction, random_state=seed)
         # Creating dataframe with rest of the values
-        test_set = dataset.drop(training_set.index)
-
+        testeval_set = dataset.drop(training_set.index)
+        # Sample evaluation set. Note that you need to resample the evaluation dataset's
+        # fraction, otherwise you'll sample 10% of the testeval set instead of the total one
+        updated_eval_fraction = (1.0 * eval_decimal_fraction) / (
+            eval_decimal_fraction + test_decimal_fraction
+        )
+        eval_set = testeval_set.sample(frac=updated_eval_fraction, random_state=seed)
+        test_set = testeval_set.drop(eval_set.index)
+        # Save the three datasets
         training_set.to_csv(f"training_{dataset_name}", index=False)
-        test_set.to_csv(f"test_{dataset_name}", index=False)
-    else:  # no splitting into training/test
+        if not eval_set.empty:
+            eval_set.to_csv(f"eval_{dataset_name}", index=False)
+        if not test_set.empty:
+            test_set.to_csv(f"test_{dataset_name}", index=False)
+    else:  # no splitting into training/eval/test
         dataset.to_csv(dataset_name, index=False)
 
 
@@ -102,8 +128,8 @@ def parse_arguments():
     )
     parser.add_argument(
         "--dataset-name",
-        help="The csv name of the output dataset. If used together with --split-training-fraction, "
-        "the prefix 'test' and 'training' will be added to the name.",
+        help="The csv name of the output dataset. If used together with --split-dataset, "
+        "the prefix 'test_', 'eval_' and 'training_' will be added to the name.",
         required=True,
     )
     parser.add_argument(
@@ -113,12 +139,31 @@ def parse_arguments():
         "than the threshold (in seconds).",
     )
     parser.add_argument(
-        "--split-training-fraction",
-        default=1.0,
+        "--split-dataset",
+        default=False,
+        action="store_true",
+        help="Use this flag to split the dataset into training, eval, and test datasets. "
+        "The correspomding prefix will be added to each split. The default split fractions are "
+        "0.8-0.1-0.1 for training, eval and test. Use the corresponding flags, e.g., "
+        "--test-decimal-fraction, to change these.",
+    )
+    parser.add_argument(
+        "--training-decimal-fraction",
         type=float,
-        help="To split the dataset into training and test datasets, choose a fraction for the "
-        "training set split. If you don't want to split the dataset at all, leave the "
-        "default '1.0' for the training fraction.",
+        default=0.8,
+        help="Decimal fraction of the training set. It is only used together with --split-dataset.",
+    )
+    parser.add_argument(
+        "--eval-decimal-fraction",
+        type=float,
+        default=0.1,
+        help="Decimal fraction of the evaluation set. It is only used together with --split-dataset.",
+    )
+    parser.add_argument(
+        "--test-decimal-fraction",
+        type=float,
+        default=0.1,
+        help="Decimal fraction of the test set. It is only used together with --split-dataset.",
     )
     parser.add_argument(
         "--seed",
@@ -172,7 +217,10 @@ if __name__ == "__main__":
         corpus_path=args.corpus_dir,
         dataset_name=args.dataset_name,
         duration_threshold=args.cutoff_duration,
-        split_training_fraction=args.split_training_fraction,
+        split_dataset=args.split_dataset,
+        training_decimal_fraction=args.training_decimal_fraction,
+        eval_decimal_fraction=args.eval_decimal_fraction,
+        test_decimal_fraction=args.test_decimal_fraction,
         seed=args.seed,
         preprocess=args.preprocess,
         do_lowercase=args.lowercase,
