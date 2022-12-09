@@ -60,12 +60,15 @@ def compute_metrics(references, transcriptions, results_fname, audio_fnames=None
             writer.writerow([fname, reference, prediction, tmp_wer, tmp_cer])
 
 
-def sorted_alphanumerically(l):
+def sorted_alphanumerically(lst):
     """Sort in an alphanumeric manner. Otherwise checkpoint-9925
     will be considered more recent than checkpoint-11910"""
-    convert = lambda text: int(text) if text.isdigit() else text
+
+    def convert(text):
+        return int(text) if text.isdigit() else text
+
     alphanum_key = lambda key: [convert(c) for c in re.split("([0-9]+)", key)]
-    return sorted(l, key=alphanum_key)
+    return sorted(lst, key=alphanum_key)
 
 
 class SpeechToTextEvaluation:
@@ -101,9 +104,7 @@ class SpeechToTextEvaluation:
     def transcribe(self, speech_array):
         """transcribe an audio array"""
         inputs = self.processor(
-            [speech_array],
-            sampling_rate=16_000,
-            return_tensors="pt",  # padding=True
+            [speech_array], sampling_rate=16_000, return_tensors="pt",  # padding=True
         ).to(self.device)
         with torch.no_grad():
             logits = self.model(
@@ -145,8 +146,8 @@ class SpeechToTextEvaluation:
                 )
             else:
                 print(
-                    f"Missing reference file ({reference_fname}). Will exclude audio file \
-                    ({audio_fname.name}) from the evaluation."
+                    f"Missing reference file ({reference_fname}). Will exclude audio file "
+                    f"({audio_fname.name}) from the evaluation."
                 )
 
         compute_metrics(references, transcriptions, results_filename, audio_files)
@@ -242,8 +243,8 @@ if __name__ == "__main__":
     )
     if not (args.audio_path or args.dataset_name):
         sys.exit(
-            "You need to either provide a dataset (--dataset-name) or a path to a \
-            directory containing .wav and .txt reference files (--audio-path"
+            "You need to either provide a dataset (--dataset-name) or a path to a "
+            "directory containing .wav and .txt reference files (--audio-path"
         )
     if args.audio_path:
         asr_eval.evaluate_dir(

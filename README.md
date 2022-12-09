@@ -9,39 +9,66 @@ Given a path that contains the audio files (.wav or .mp3) and the corresponding 
 ```python create_dataset.py -h```
 
 ```
-usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model [-h] --corpus-dir CORPUS_DIR --dataset-name
-                                                                                                                  DATASET_NAME [--cutoff-duration CUTOFF_DURATION]
-                                                                                                                  [--split-training-fraction SPLIT_TRAINING_FRACTION]
-                                                                                                                  [--seed SEED] [--encoding ENCODING]
-                                                                                                                  [--lang-code LANG_CODE] [--no-preprocessing]
-                                                                                                                  [--no-lowercasing]
-                                                                                                                  [--exclude-files [EXCLUDE_FILES ...]]
+usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model
+       [-h] --corpus-dir CORPUS_DIR --dataset-name DATASET_NAME
+       [--cutoff-duration CUTOFF_DURATION] [--split-dataset]
+       [--training-decimal-fraction TRAINING_DECIMAL_FRACTION]
+       [--eval-decimal-fraction EVAL_DECIMAL_FRACTION]
+       [--test-decimal-fraction TEST_DECIMAL_FRACTION] [--seed SEED]
+       [--encoding ENCODING] [--lang-code LANG_CODE] [--no-preprocessing]
+       [--no-lowercasing]
+       [--exclude-files [EXCLUDE_FILES [EXCLUDE_FILES ...]]]
 
-options:
+optional arguments:
   -h, --help            show this help message and exit
   --corpus-dir CORPUS_DIR
-                        A path to the corpus containing the audio files (*.wav) and the respective reference files (*.txt). E.g., /data/scratch/filotis/studio/ on
-                        asimov (default: None)
+                        A path to the corpus containing the audio files
+                        (*.wav) and the respective reference files (*.txt).
+                        E.g., /data/scratch/filotis/studio/ on asimov
+                        (default: None)
   --dataset-name DATASET_NAME
-                        The csv name of the output dataset. If used together with --split-training-fraction, the prefix 'test' and 'training' will be added to the
-                        name. (default: None)
+                        The csv name of the output dataset. If used together
+                        with --split-dataset, the prefix 'test_', 'eval_' and
+                        'training_' will be added to the name. (default: None)
   --cutoff-duration CUTOFF_DURATION
-                        Only include audio segments that have a total duration less than the threshold (in seconds). (default: None)
-  --split-training-fraction SPLIT_TRAINING_FRACTION
-                        To split the dataset into training and test datasets, choose a fraction for the training set split. If you don't want to split the dataset at
-                        all, leave the default '1.0' for the training fraction. (default: 1.0)
-  --seed SEED           This is used for reproducability together with the training fraction when splitting into training and test sets (default: 42)
-  --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak, or utf-8 for other languages (default: utf-8-sig)
+                        Only include audio segments that have a total duration
+                        less than the threshold (in seconds). (default: None)
+  --split-dataset       Use this flag to split the dataset into training,
+                        eval, and test datasets. The correspomding prefix will
+                        be added to each split. The default split fractions
+                        are 0.8-0.1-0.1 for training, eval and test. Use the
+                        corresponding flags, e.g., --test-decimal-fraction, to
+                        change these. (default: False)
+  --training-decimal-fraction TRAINING_DECIMAL_FRACTION
+                        Decimal fraction of the training set. It is only used
+                        together with --split-dataset. (default: 0.8)
+  --eval-decimal-fraction EVAL_DECIMAL_FRACTION
+                        Decimal fraction of the evaluation set. It is only
+                        used together with --split-dataset. (default: 0.1)
+  --test-decimal-fraction TEST_DECIMAL_FRACTION
+                        Decimal fraction of the test set. It is only used
+                        together with --split-dataset. (default: 0.1)
+  --seed SEED           This is used for reproducability together with the
+                        training fraction when splitting into training and
+                        test sets (default: 42)
+  --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak, or utf-8
+                        for other languages (default: utf-8-sig)
   --lang-code LANG_CODE
-                        Language code; it is mainly needed for number/date conversion. (default: pk)
-  --no-preprocessing    Use this flag if the transcript is already preprocessed. The destination value is 'preprocess' which, by default, is set to True. (default:
-                        True)
-  --no-lowercasing      Use this flag to disable text lowercasing when pre-processing. The destination value is 'lowercase' which, by default, is set to True.
-                        (default: True)
-  --exclude-files [EXCLUDE_FILES ...]
-                        To exclude certain speakers or file ids from the dataset, give the corresponding speaker/file ids. For instance, --exclude-speakers 9G75fk will
-                        exclude all files from speaker 9G75fk. --exclude-speakers 9G75fk R_01 will additionally exclude the audio file R_01 by any speaker (default:
-                        None)
+                        Language code; it is mainly needed for number/date
+                        conversion. (default: pk)
+  --no-preprocessing    Use this flag if the transcript is already
+                        preprocessed. The destination value is 'preprocess'
+                        which, by default, is set to True. (default: True)
+  --no-lowercasing      Use this flag to disable text lowercasing when pre-
+                        processing. The destination value is 'lowercase'
+                        which, by default, is set to True. (default: True)
+  --exclude-files [EXCLUDE_FILES [EXCLUDE_FILES ...]]
+                        To exclude certain speakers or file ids from the
+                        dataset, give the corresponding speaker/file ids. For
+                        instance, --exclude-speakers 9G75fk will exclude all
+                        files from speaker 9G75fk. --exclude-speakers 9G75fk
+                        R_01 will additionally exclude the audio file R_01 by
+                        any speaker (default: None)
 ```
 
 For instance:
@@ -50,13 +77,13 @@ For instance:
 
 will output a csv file (pomak_web_voice_collection.csv) containing the pre-processed reference text and the physical path to the wav file.
 
-If you use the --split-training-fraction option, it will output a test and a training set, with the prefixes `test_` and `training_`. For instance:
+If you use the `--split-dataset` option, it will output a test, an evaluation, and a training set, with the prefixes `test_`, `eval_` and `training_`. For instance:
 
-```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --split-training-fraction 0.85```
+```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --split-dataset```
 
-will create a training set (`training_pomak_web_voice_collection.csv`) with 85% of the total audio segments, and a test set (`test_pomak_web_voice_collection`) with 15% of the segments.
+will create a training set (`training_pomak_web_voice_collection.csv`) with 80% of the total audio segments, a test set (`test_pomak_web_voice_collection`) with 10% of the segments, and an evaluation set (`eval_pomak_web_voice_collection`) with the final 10% of the segments. To change the exact percentages use the `--training-decimal-fraction`, `--test-decimal-fraction`, and `--eval-decimal-fraction` arguments. They need to add up to 1.0 otherwise you will receive an error message stating the issue.
 
-The dataset files are in the following format:
+The output dataset files are in the following format:
 
 ```csv
 path,sentence
@@ -142,55 +169,41 @@ In the unlikely case you want to train the model on a CPU-only, use the `--no-cu
 
 
 ```
-python align.py -h
+python create_alignments.py -h
 ```
 
 This script takes as input an audio file and its reference .txt file and outputs a tab-seperated file with the onset time (in seconds), offset (in seconds), and the aligned word.
 
 ```
-usage: align.py [-h] [--model_name MODEL_NAME] [--no-cuda]
-                [--sample-rate SAMPLE_RATE] [--wav WAV] [--ref REF]
-                [--align-folder ALIGN_FOLDER]
-                [--word-delimiter-reference WORD_DELIMITER_REFERENCE]
-                [--output-dir OUTPUT_DIR] [--show-plots-and-info]
-                [--save-segments]
+usage: create_alignments.py [-h] [--model_name MODEL_NAME] [--no-cuda] [--wav WAV] [--ref REF] [--align-folder ALIGN_FOLDER]
+                            [--word-delimiter-reference WORD_DELIMITER_REFERENCE] [--delimiter DELIMITER] [--output-dir OUTPUT_DIR]
+                            [--show-plots-and-info] [--save-segments]
 
 Align a reference file and a corresponding wav file
 
 optional arguments:
   -h, --help            show this help message and exit
   --model_name MODEL_NAME
-                        A hugging face pre-trained model (local or
-                        remote).Alternative model: classla/wav2vec2-xls-r-
-                        parlaspeech-hr (default:
-                        comodoro/wav2vec2-xls-r-300m-west-slavic-cv8)
-  --no-cuda             Use this flag to run on CPUs only, even if a GPU is
-                        available (default: False)
-  --sample-rate SAMPLE_RATE, -sr SAMPLE_RATE
-                        The wav audio file sample rate (default: 16000)
+                        A hugging face pre-trained model (local or remote). (default: classla/wav2vec2-xls-r-parlaspeech-hr)
+  --no-cuda             Use this flag to run on CPUs only, even if a GPU is available (default: False)
   --wav WAV             the audio file that will be aligned (default: None)
-  --ref REF             The reference txt file with the transcription
-                        (default: None)
+  --ref REF             The reference txt file with the transcription (default: None)
   --align-folder ALIGN_FOLDER
-                        Path to a folder containing multiple .wav files and
-                        their reference .txt files. All files will be aligned.
-                        (default: None)
+                        Path to a folder containing multiple .wav files and their reference .txt files. All files will be aligned. (default: None)
   --word-delimiter-reference WORD_DELIMITER_REFERENCE
-                        The word delimiter token of the reference text.
-                        (default: )
+                        The word delimiter token of the reference text. Usually it's just a blank space. (default: )
+  --delimiter DELIMITER
+                        Output file delimiter (between onset, offset, and word) (default: )
   --output-dir OUTPUT_DIR
-                        The output dir containing all word segments (default:
-                        aligned_segments)
+                        The output dir containing all word segments (default: aligned_segments)
   --show-plots-and-info
-                        Use this flag to show all plots and alignment details
-                        (default: False)
-  --save-segments       Use this flag to save all word segments into
-                        individual .wav files (default: False)
+                        Use this flag to show all plots and alignment details (default: False)
+  --save-segments       Use this flag to save all word segments into individual .wav files (default: False)
   ```
 
 You can either provide i) a single pair using the --ref (reference) file and --wav (audio) file, or ii) an --align-folder containing multiple audio-reference pairs.
 
-For instance, `python align.py --ref R_01_n5WzHj.txt --wav R_01_n5WzHj.wav` will output an `alignments_R_01_n5WzHj.txt` file starting with the following lines:
+For instance, `python create_alignments.py --ref R_01_n5WzHj.txt --wav R_01_n5WzHj.wav` will output an `alignments_R_01_n5WzHj.txt` file starting with the following lines:
 
 ```csv
 onset	offset	word

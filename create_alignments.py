@@ -36,9 +36,8 @@ def parse_arguments():
     parser.add_argument(
         "--model_name",
         type=str,
-        default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
-        help="A hugging face pre-trained model (local or remote)."
-        "Alternative model: classla/wav2vec2-xls-r-parlaspeech-hr",
+        default="classla/wav2vec2-xls-r-parlaspeech-hr",
+        help="A hugging face pre-trained model (local or remote).",
     )
     parser.add_argument(
         "--no-cuda",
@@ -47,17 +46,10 @@ def parse_arguments():
         help="Use this flag to run on CPUs only, even if a GPU is available",
     )
     parser.add_argument(
-        "--sample-rate", "-sr", default=16000, help="The wav audio file sample rate"
+        "--wav", type=str, help="the audio file that will be aligned",
     )
     parser.add_argument(
-        "--wav",
-        type=str,
-        help="the audio file that will be aligned",
-    )
-    parser.add_argument(
-        "--ref",
-        type=str,
-        help="The reference txt file with the transcription",
+        "--ref", type=str, help="The reference txt file with the transcription",
     )
     parser.add_argument(
         "--align-folder",
@@ -68,7 +60,12 @@ def parse_arguments():
     parser.add_argument(
         "--word-delimiter-reference",
         default=" ",
-        help="The word delimiter token of the reference text.",
+        help="The word delimiter token of the reference text. Usually it's just a blank space.",
+    )
+    parser.add_argument(
+        "--delimiter",
+        default="\t",
+        help="Output file delimiter (between onset, offset, and word)",
     )
     parser.add_argument(
         "--output-dir",
@@ -86,11 +83,6 @@ def parse_arguments():
         action="store_true",
         default=False,
         help="Use this flag to save all word segments into individual .wav files",
-    )
-    parser.add_argument(
-        "--delimiter",
-        default="\t",
-        help="Output file delimiter (between onset, offset, and word)",
     )
     return parser.parse_args()
 
@@ -335,10 +327,7 @@ def get_emissions(processor, model, device, waveform):
     # the expected audio file is a 16kHz mono wav. If you use a stereo channel,
     # the expected input is waveform[0, :] instead of waveform[:]
     inputs = processor(
-        waveform[:],
-        sampling_rate=16_000,
-        return_tensors="pt",
-        padding=True,
+        waveform[:], sampling_rate=16_000, return_tensors="pt", padding=True,
     ).to(device)
     with torch.inference_mode():
         logits = model(
