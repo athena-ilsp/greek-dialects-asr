@@ -6,20 +6,19 @@ Speech-to-text solutions for low-resourced languages using wav2vec
 
 Given a path that contains the audio files (.wav or .mp3) and the corresponding reference files in .txt format, you can easily create a .csv dataset using the following script:
 
-```python create_dataset.py -h```
+`python create_dataset.py -h`
 
 ```
 usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model
        [-h] --corpus-dir CORPUS_DIR --dataset-name DATASET_NAME
-       [--cutoff-duration CUTOFF_DURATION] [--split-dataset]
+       [--cutoff-duration CUTOFF_DURATION] [--no-split-dataset]
        [--training-decimal-fraction TRAINING_DECIMAL_FRACTION]
        [--eval-decimal-fraction EVAL_DECIMAL_FRACTION]
        [--test-decimal-fraction TEST_DECIMAL_FRACTION] [--seed SEED]
        [--encoding ENCODING] [--lang-code LANG_CODE] [--no-preprocessing]
-       [--no-lowercasing]
-       [--exclude-files [EXCLUDE_FILES [EXCLUDE_FILES ...]]]
+       [--no-lowercasing] [--exclude-files [EXCLUDE_FILES ...]]
 
-optional arguments:
+options:
   -h, --help            show this help message and exit
   --corpus-dir CORPUS_DIR
                         A path to the corpus containing the audio files
@@ -27,32 +26,38 @@ optional arguments:
                         E.g., /data/scratch/filotis/studio/ on asimov
                         (default: None)
   --dataset-name DATASET_NAME
-                        The csv name of the output dataset. If used together
-                        with --split-dataset, the prefix 'test_', 'eval_' and
-                        'training_' will be added to the name. (default: None)
+                        The csv name of the output dataset. Unless you have
+                        used --no-split-dataset, the dataset will be split and
+                        the prefixes 'test_', 'eval_' and 'training_' will be
+                        added to the name. (default: None)
   --cutoff-duration CUTOFF_DURATION
                         Only include audio segments that have a total duration
-                        less than the threshold (in seconds). (default: None)
-  --split-dataset       Use this flag to split the dataset into training,
-                        eval, and test datasets. The correspomding prefix will
-                        be added to each split. The default split fractions
-                        are 0.8-0.1-0.1 for training, eval and test. Use the
-                        corresponding flags, e.g., --test-decimal-fraction, to
-                        change these. (default: False)
+                        less than the threshold (in seconds). If you do not
+                        want that, give a really large threshold. (default:
+                        20)
+  --no-split-dataset    By default the dataset is split into training, eval,
+                        and test datasets. If you do NOT want to split the
+                        dataset, use the --no-split-dataset flag. Otherwise,
+                        the dataset will be split and the corresponding prefix
+                        will be added to each split (e.g., test_dataset.csv).
+                        The default split fractions are 0.8-0.1-0.1 for
+                        training, eval and test. Use the corresponding flags,
+                        e.g., --test-decimal-fraction, to change these.
+                        (default: True)
   --training-decimal-fraction TRAINING_DECIMAL_FRACTION
-                        Decimal fraction of the training set. It is only used
-                        together with --split-dataset. (default: 0.8)
+                        Decimal fraction of the training set. It is ignored if
+                        you use --no-split-dataset. (default: 0.8)
   --eval-decimal-fraction EVAL_DECIMAL_FRACTION
-                        Decimal fraction of the evaluation set. It is only
-                        used together with --split-dataset. (default: 0.1)
+                        Decimal fraction of the evaluation set. It is ignored
+                        if you use --no-split-dataset. (default: 0.1)
   --test-decimal-fraction TEST_DECIMAL_FRACTION
-                        Decimal fraction of the test set. It is only used
-                        together with --split-dataset. (default: 0.1)
+                        Decimal fraction of the test set. It is ignored if you
+                        use --no-split-dataset. (default: 0.1)
   --seed SEED           This is used for reproducability together with the
                         training fraction when splitting into training and
                         test sets (default: 42)
   --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak, or utf-8
-                        for other languages (default: utf-8-sig)
+                        for most other languages (default: utf-8)
   --lang-code LANG_CODE
                         Language code; it is mainly needed for number/date
                         conversion. (default: pk)
@@ -62,7 +67,7 @@ optional arguments:
   --no-lowercasing      Use this flag to disable text lowercasing when pre-
                         processing. The destination value is 'lowercase'
                         which, by default, is set to True. (default: True)
-  --exclude-files [EXCLUDE_FILES [EXCLUDE_FILES ...]]
+  --exclude-files [EXCLUDE_FILES ...]
                         To exclude certain speakers or file ids from the
                         dataset, give the corresponding speaker/file ids. For
                         instance, --exclude-speakers 9G75fk will exclude all
@@ -73,17 +78,17 @@ optional arguments:
 
 For instance:
 
-```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv```
-
-will output a csv file (pomak_web_voice_collection.csv) containing the pre-processed reference text and the physical path to the wav file.
-
-If you use the `--split-dataset` option, it will output a test, an evaluation, and a training set, with the prefixes `test_`, `eval_` and `training_`. For instance:
-
-```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --split-dataset```
+```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --encoding utf-8-sig```
 
 will create a training set (`training_pomak_web_voice_collection.csv`) with 80% of the total audio segments, a test set (`test_pomak_web_voice_collection`) with 10% of the segments, and an evaluation set (`eval_pomak_web_voice_collection`) with the final 10% of the segments. To change the exact percentages use the `--training-decimal-fraction`, `--test-decimal-fraction`, and `--eval-decimal-fraction` arguments. They need to add up to 1.0 otherwise you will receive an error message stating the issue.
 
-The output dataset files are in the following format:
+If you want one whole dataset instead of training/test/evaluation splits, use the `--no-split-dataset` option:
+
+```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --no-split-dataset --encoding utf-8-sig```
+
+This will output a single .csv file (pomak_web_voice_collection.csv) containing the pre-processed reference text and the physical path to the wav file.
+
+All output dataset files are in the following format, where `path` is the absolute path and `sentence` the reference text:
 
 ```csv
 path,sentence
@@ -95,8 +100,7 @@ path,sentence
 /data/scratch/filotis/audio_segments/16000/R_25_xoVY9q_151.wav,i dal je rábato i dečǿmne mu
 ```
 
-In case the GPU cannot handle large audio segments when fine-tuning, you can add a duration cut-off threshold to only include audio segments that have a maximum duration (in seconds).
-To add this option, use the `--cutoff-duration` flag. For instance, `--cutoff-duration 30` will exclude from the dataset audio segments that are longer than 30".
+Most likely the GPU memory will not be able to handle large audio segments when fine-tuning. There is a default duration cut-off threshold that checks the duration of the audio segments and only includes those that are beneath that threshold (in seconds). The default threshold is 20". To alter that threshold, use the `--cutoff-duration` flag. For instance, `--cutoff-duration 30` will exclude from the dataset audio segments that are longer than 30". If you don't want a threshold at all, provide a large number.
 
 # Exclude certain speakers or audio files from the dataset
 
@@ -109,7 +113,7 @@ For instance, `--exclude-files n5WzHj R_32` will exclude all files by speaker `n
 Some pre-processing steps that have to do with number/date processing are Pomak-specific at the moment. To use with a new language, make sure:
 
 - You provide a new language code, e.g., `el` for greek: `--lang-code el`
-- You provide the correct transcription file encoding (usually utf-8: `--encoding utf-8`)
+- You provide the correct transcription file encoding if it's not utf-8 (for instance in Pomak it's: `--encoding utf-8-sig`)
 
 Additionally, you might need to edit `text_normalizer.py`:
 1. If you are interested in date conversion, add your language code to the `MONTHS` dict.
@@ -130,7 +134,7 @@ If your transcription files have been preprocessed already, use the `--no-prepro
 
 To adapt a model on your own data, use the above generated csv dataset file and the fine_tune.py script:
 
-```python fine_tune.py -h```
+`python fine_tune.py -h`
 
 ```
 usage: Script to fine-tune a wav2vec model [-h] [--pretrained-model PRETRAINED_MODEL] --output-model OUTPUT_MODEL
@@ -167,10 +171,7 @@ In the unlikely case you want to train the model on a CPU-only, use the `--no-cu
 
 ## Align a .wav file to its reference text
 
-
-```
-python create_alignments.py -h
-```
+`python create_alignments.py -h`
 
 This script takes as input an audio file and its reference .txt file and outputs a tab-seperated file with the onset time (in seconds), offset (in seconds), and the aligned word.
 
@@ -232,9 +233,9 @@ Note that if your audio files are long, it is likely that you will get a CUDA me
 
 You can use the following script to transcribe and evaluate a wav2vec model on a path containing audio files and their transcription.
 
-```
-python evaluate_asr.py -h
+`python evaluate_asr.py -h`
 
+```
 usage: evaluate_asr.py [-h] [--audio-path AUDIO_PATH] [--dataset-name DATASET_NAME] [--model MODEL] [--no-cuda] [--results-fname RESULTS_FNAME]
 
 Script to evaluate audio files using a transformer model

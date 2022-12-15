@@ -128,42 +128,46 @@ def parse_arguments():
     )
     parser.add_argument(
         "--dataset-name",
-        help="The csv name of the output dataset. If used together with --split-dataset, "
-        "the prefix 'test_', 'eval_' and 'training_' will be added to the name.",
+        help="The csv name of the output dataset. Unless you have used --no-split-dataset, "
+        "the dataset will be split and the prefixes 'test_', 'eval_' and 'training_' "
+        "will be added to the name.",
         required=True,
     )
     parser.add_argument(
         "--cutoff-duration",
         type=float,
-        help="Only include audio segments that have a total duration less "
-        "than the threshold (in seconds).",
+        default=20,
+        help="Only include audio segments that have a total duration less than the threshold "
+        "(in seconds). If you do not want that, give a really large threshold.",
     )
     parser.add_argument(
-        "--split-dataset",
-        default=False,
-        action="store_true",
-        help="Use this flag to split the dataset into training, eval, and test datasets. "
-        "The correspomding prefix will be added to each split. The default split fractions are "
-        "0.8-0.1-0.1 for training, eval and test. Use the corresponding flags, e.g., "
-        "--test-decimal-fraction, to change these.",
+        "--no-split-dataset",
+        default=True,
+        dest="split_dataset",
+        action="store_false",
+        help="By default the dataset is split into training, eval, and test datasets. "
+        "If you do NOT want to split the dataset, use the --no-split-dataset flag. "
+        "Otherwise, the dataset will be split and the corresponding prefix will be added "
+        "to each split (e.g., test_dataset.csv). The default split fractions are 0.8-0.1-0.1 "
+        "for training, eval and test. Use the corresponding flags, e.g., --test-decimal-fraction, to change these.",
     )
     parser.add_argument(
         "--training-decimal-fraction",
         type=float,
         default=0.8,
-        help="Decimal fraction of the training set. It is only used together with --split-dataset.",
+        help="Decimal fraction of the training set. It is ignored if you use --no-split-dataset.",
     )
     parser.add_argument(
         "--eval-decimal-fraction",
         type=float,
         default=0.1,
-        help="Decimal fraction of the evaluation set. It is only used together with --split-dataset.",
+        help="Decimal fraction of the evaluation set. It is ignored if you use --no-split-dataset.",
     )
     parser.add_argument(
         "--test-decimal-fraction",
         type=float,
         default=0.1,
-        help="Decimal fraction of the test set. It is only used together with --split-dataset.",
+        help="Decimal fraction of the test set. It is ignored if you use --no-split-dataset.",
     )
     parser.add_argument(
         "--seed",
@@ -174,8 +178,8 @@ def parse_arguments():
     )
     parser.add_argument(
         "--encoding",
-        help="Text file encoding. Use utf-8-sig for pomak, or utf-8 for other languages",
-        default="utf-8-sig",
+        help="Text file encoding. Use utf-8-sig for pomak, or utf-8 for most other languages",
+        default="utf-8",
     )
     parser.add_argument(
         "--lang-code",
