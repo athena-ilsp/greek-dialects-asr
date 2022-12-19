@@ -154,16 +154,21 @@ options:
 
 For instance:
 
-```python fine-tune --training-dataset-name training_pomak_web_voice_collection.csv --test-dataset-name test_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo```
+```python fine_tune.py --training-dataset-name training_pomak_web_voice_collection.csv --test-dataset-name test_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo```
 
 If you want to train a different model, use the `--pretrained-model` flag:
 
-```python fine-tune --pretrained-model facebook/wav2vec2-large-xlsr-53 --training-dataset-name training_pomak_web_voice_collection.csv --test-dataset-name test_pomak_web_voice_collection.csv --output-model wav2vec2-large-xlsr-53-pomak```
+```python fine_tune.py --pretrained-model facebook/wav2vec2-large-xlsr-53 --training-dataset-name training_pomak_web_voice_collection.csv --test-dataset-name test_pomak_web_voice_collection.csv --output-model wav2vec2-large-xlsr-53-pomak```
 
 The default word delimiter token is the pipe. If you want to change it to a blank space, use this flag: `---word-delimiter-token ' '`
 
 In the unlikely case you want to train the model on a CPU-only, use the `--no-cuda` flag.
 
+*Note*: If you do not set a specific CUDA number, it will look for the first one (CUDA 0). Do specify a different one, make sure you assign a number using `CUDA_VISIBLE_DEVICES`:
+
+```
+CUDA_VISIBLE_DEVICES=3 python fine_tune.py --training-dataset-name training_pomak_web_voice_collection.csv --test-dataset-name test_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo
+```
 
 ## Align a .wav file to its reference text
 
