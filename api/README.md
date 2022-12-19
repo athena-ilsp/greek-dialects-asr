@@ -4,10 +4,18 @@ First, you need to build a Docker image. For better handling, give it a name, fo
 
 `docker build -t pomak-api .`
 
-To run the container, you need to use the built image and mount the pretrained wav2vec2 speech-to-text model using the `-v` flag. Note that you need to give an absolute path. For instance, if your model is in the current directory under the folder `wav2vec2-pomak-model`, run:
+To run the container, you need to use the built image and mount the pretrained wav2vec2 speech-to-text model to the folder `/code/wav2vec2-model` using the `-v` flag. Note that you need to give an absolute path. For instance, if your model is in the current directory under the folder `wav2vec2-pomak-model`, run:
 
-`docker run --rm --name pomak-api-test -v $PWD/wav2vec2-pomak-model:/code/wav2vec2-pomak-model -p 18048:18048 pomak-api`
+`docker run --rm --name pomak-api-test -v $PWD/wav2vec2-pomak-model:/code/wav2vec2-model -p 18048:18048 pomak-api`
 
 To run the docker container in the background, use the `--detach` flag:
 
-`docker run --detach --rm --name pomak-api-test -v $PWD/wav2vec2-pomak-model:/code/wav2vec2-pomak-model -p 18048:18048 pomak-api`
+`docker run --detach --rm --name pomak-api-test -v $PWD/wav2vec2-pomak-model:/code/wav2vec2-model -p 18048:18048 pomak-api`
+
+# How to use
+
+If you have started the docker, you can either use the UI on the root endpoint, or call directly the `transcribe` endpoint. For instance, if you have set the docker on `chomsky.ilsp.gr:18048`, you can transcribe a `test.wav` file using curl:
+
+`curl -v -F "audio=@test.wav" -F align=False http://chomsky.ilsp.gr:18048/transcribe/`
+
+You can also transcribe other file types, such as .mp3 and .mp4; the file will be automatically converted into a .wav
