@@ -20,9 +20,9 @@ If you have started the docker, you can either use the UI on the root endpoint, 
 
 You can also transcribe other file types, such as .mp3 and .mp4; the file will be automatically converted into a .wav
 
-# How to get ASR inference
+# ASR inference
 
-To decode a single .wav file, use the following script:
+To decode a single .wav file, use the following script (from within the `api` folder, otherwise prepend it to the path):
 
 ```
 usage: speech_to_text.py [-h] [--model-name MODEL_NAME] [--no-cuda] [--sample-rate SAMPLE_RATE]
@@ -33,9 +33,10 @@ Generate a text output from a .wav file
 optional arguments:
   -h, --help            show this help message and exit
   --model-name MODEL_NAME
-                        A hugging face pre-trained model (local or remote).Alternative model:
-                        classla/wav2vec2-xls-r-parlaspeech-hr (default:
-                        comodoro/wav2vec2-xls-r-300m-west-slavic-cv8)
+                        A hugging face pre-trained model (local or remote).If you don't know which one to choose, look for
+                        the language family or a related language [here](https://huggingface.co/models?pipeline_tag=automatic-
+                        speech-recognition&sort=downloads). The default is a multilingual model trained on 56 languages.
+                        (default: voidful/wav2vec2-xlsr-multilingual-56)
   --no-cuda             Use this flag to run on CPUs only, even if a GPU is available (default:
                         False)
   --sample-rate SAMPLE_RATE, -sr SAMPLE_RATE
