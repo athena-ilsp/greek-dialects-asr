@@ -97,11 +97,11 @@ class Num2Word_DK(lang_EU.Num2Word_EU):
             next = tuple(lst)
 
         if cnum == 1:
-            if nnum < 10**6 or self.ordflag:
+            if nnum < 10 ** 6 or self.ordflag:
                 return next
             ctext = "en"
         if nnum > cnum:
-            if nnum >= 10**6:
+            if nnum >= 10 ** 6:
                 ctext += " "
             val = cnum * nnum
         else:
@@ -113,7 +113,7 @@ class Num2Word_DK(lang_EU.Num2Word_EU):
                 if nnum == 1:
                     ntext = "en"
                 ntext, ctext = ctext, ntext + "og"
-            elif cnum >= 10**6:
+            elif cnum >= 10 ** 6:
                 ctext += " "
             val = cnum + nnum
         word = ctext + ntext

@@ -63,7 +63,7 @@ async def main():
     <!DOCTYPE html>
     <html lang="en">
     <head>
-        <title>Transcribe an audio file</title>
+        <title>Transcribe a .wav file</title>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
     <!--===============================================================================================-->
@@ -80,7 +80,7 @@ async def main():
                 <div class="wrap-login100">
                     <form class="login100-form validate-form" action="/transcribe/" enctype="multipart/form-data" method="post">
                         <span class="login100-form-title p-b-26">
-                            Transcribe a file (wav, mp3, mp4)
+                            Transcribe an audio file
                         </span>
                         <div class="wrap-input100">
                             <input name="audio" type="file">

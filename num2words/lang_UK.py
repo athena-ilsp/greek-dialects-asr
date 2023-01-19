@@ -510,7 +510,7 @@ class Num2Word_UK(Num2Word_Base):
             fragments.pop()
             last = fragments[-1]
         if len(fragments) > 1:
-            pre_part = self._int2word(number - (last * 1000**level))
+            pre_part = self._int2word(number - (last * 1000 ** level))
             words.append(pre_part)
         Num2Word_UK.last_fragment_to_ordinal(last, words, 0 if level == 0 else 1)
         output = " ".join(words)

@@ -27,7 +27,7 @@ class Num2Word_KO(Num2Word_Base):
     def set_high_numwords(self, high):
         max = 4 * len(high)
         for word, n in zip(high, range(max, 0, -4)):
-            self.cards[10**n] = word
+            self.cards[10 ** n] = word
 
     def setup(self):
         super(Num2Word_KO, self).setup()

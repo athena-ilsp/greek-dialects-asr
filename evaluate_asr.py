@@ -216,15 +216,19 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--txt-encoding",
-        help="Reference text encoding. It's utf-8-sig for the Pomak dataset; use utf-8 otherwise.",
-        default="utf-8-sig",
+        help="(It is only used when paired with --audio-path. The other option, "
+        "--dataset-name, contains normalized texts). Reference text encoding. "
+        "It is utf-8-sig for the Pomak dataset or utf-8 for most cases.",
+        default="utf-8",
     )
     parser.add_argument(
         "--lang-code",
-        help="The (two-letter) language code is only important for num2words, i.e., for the "
-        "conversion of numbers into words, which is a language-specific text normalization step. "
-        "See text_normalizer.py for more details.",
-        default="pk",
+        help="(It is only used when paired with --audio-path. The other option, "
+        "--dataset-name, contains normalized texts)."
+        "The (two-letter) language code (e.g., 'pk' for Pomak) is only important for "
+        "num2words, i.e., for the conversion of numbers into words, which is a language-specific "
+        "text normalization step. For more details see "
+        "https://gitlab.com/ilsp-spmd-all/speech/asr-text-preprocessing ",
     )
 
     # alternative models:

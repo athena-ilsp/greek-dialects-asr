@@ -63,14 +63,14 @@ def rendaku_merge_pairs(lpair, rpair):
             rtext = "ぜん"
         elif lpair == ("はち", 8):
             ltext = "はっ"
-    elif rpair == ("ちょう", 10**12):
+    elif rpair == ("ちょう", 10 ** 12):
         if lpair == ("いち", 1):
             ltext = "いっ"
         elif lpair == ("はち", 8):
             ltext = "はっ"
         elif lpair == ("じゅう", 10):
             ltext = "じゅっ"
-    elif rpair == ("けい", 10**16):
+    elif rpair == ("けい", 10 ** 16):
         if lpair == ("いち", 1):
             ltext = "いっ"
         elif lpair == ("ろく", 6):
@@ -346,7 +346,7 @@ class Num2Word_JA(Num2Word_Base):
     def set_high_numwords(self, high):
         max = 4 * len(high)
         for word, n in zip(high, range(max, 0, -4)):
-            self.cards[10**n] = word
+            self.cards[10 ** n] = word
 
     def setup(self):
         self.negword = "マイナス"

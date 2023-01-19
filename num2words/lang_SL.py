@@ -114,12 +114,12 @@ class Num2Word_SL(Num2Word_EU):
             ctext = ctext[0:-1]
 
         if cnum == 1:
-            if nnum < 10**6 or self.ordflag:
+            if nnum < 10 ** 6 or self.ordflag:
                 return next
             ctext = ""
 
         if nnum > cnum:
-            if nnum >= 10**6:
+            if nnum >= 10 ** 6:
                 if self.ordflag:
                     ntext += "t"
 
@@ -156,14 +156,14 @@ class Num2Word_SL(Num2Word_EU):
                     else:
                         ntext += "ov"
 
-            if nnum >= 10**2 and self.ordflag is False and ctext:
+            if nnum >= 10 ** 2 and self.ordflag is False and ctext:
                 ctext += " "
 
             val = cnum * nnum
         else:
             if nnum < 10 < cnum < 100:
                 ntext, ctext = ctext, ntext + "in"
-            elif cnum >= 10**2 and self.ordflag is False:
+            elif cnum >= 10 ** 2 and self.ordflag is False:
                 ctext += " "
             val = cnum + nnum
 

@@ -8,9 +8,10 @@ import argparse
 import itertools
 import json
 import os
-import sys
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Union
+
+from git import Repo
 
 if "CUDA_VISIBLE_DEVICES" not in os.environ:
     # it's important that this is set BEFORE pytorch/transformers are imported
@@ -34,7 +35,7 @@ from transformers import (
 
 
 class Wav2VecFineTuner:
-    """class with helper scripts to allow fine-tuning of a wav2vec model"""
+    """class with helper scripts to allow fine-tuning of a wav2vec2 model"""
 
     def __init__(
         self,
@@ -84,18 +85,8 @@ class Wav2VecFineTuner:
         # "wav2vec2-large-slavic-parlaspeech-hr" instead of
         # "classla/wav2vec2-large-slavic-parlaspeech-hr"
         local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
-        if not os.path.isfile(f"{local_pretrained}/pytorch_model.bin"):
-            print(
-                "The pre-trained model was not found locally. Downloading automatically "
-                f"from: https://huggingface.co/{pretrained_model}"
-            )
-            from git import Repo
-
-            Repo.clone_from(
-                f"https://huggingface.co/{pretrained_model}", local_pretrained
-            )
-
-            print("Downloaded successfully.")
+        # now check whether the model exists; download it if not
+        check_model_exists_locally(pretrained_model, local_pretrained)
 
         state_dict = torch.load(
             f"{local_pretrained}/pytorch_model.bin", map_location="cpu"
@@ -138,7 +129,8 @@ class Wav2VecFineTuner:
             gradient_accumulation_steps=2,
             gradient_checkpointing=True,  # to save GPU mem
             eval_accumulation_steps=4,
-            num_train_epochs=30,  # found via load_best_model_at_end, I initially let it run for 100 epochs
+            # num epochs: found via load_best_model_at_end, I initially let it run for 100 epochs
+            num_train_epochs=30,
             fp16=False,  # set to False to save mem. Can only use with CUDA
             logging_steps=200,
             learning_rate=1e-3,  # was: 3e-4,
@@ -214,8 +206,11 @@ def parse_arguments():
 
     parser.add_argument(
         "--pretrained-model",
-        default="classla/wav2vec2-large-slavic-parlaspeech-hr",
-        help="The model that will be fine-tuned",
+        default="voidful/wav2vec2-xlsr-multilingual-56",
+        help="The hugging face wav2vec2 model that will be fine-tuned. If you don't know which"
+        "one to choose, look for the language family or a related language here: "
+        "https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads "
+        "The default is a multilingual model trained on 56 languages.",
     )
     parser.add_argument(
         "--output-model",
@@ -341,6 +336,23 @@ class DataCollatorCTCWithPadding:
 
         batch["labels"] = labels
         return batch
+
+
+def check_model_exists_locally(pretrained_model, local_pretrained=None):
+    """ensure that a hugging face wav2vec2 pre-trained model exists locally.
+    Download it if not"""
+    if not local_pretrained:
+        local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
+    # All models have a vocab.json file; check if the file exists locally
+    if not os.path.isfile(f"{local_pretrained}/vocab.json"):
+        print(
+            "The pre-trained model was not found locally. Downloading automatically "
+            f"from: https://huggingface.co/{pretrained_model}"
+        )
+
+        Repo.clone_from(f"https://huggingface.co/{pretrained_model}", local_pretrained)
+
+        print("Downloaded successfully.")
 
 
 if __name__ == "__main__":

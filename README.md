@@ -143,14 +143,19 @@ usage: Script to fine-tune a wav2vec model [-h] [--pretrained-model PRETRAINED_M
 options:
   -h, --help            show this help message and exit
   --pretrained-model PRETRAINED_MODEL
-                        The model that will be fine-tuned (default: classla/wav2vec2-large-slavic-parlaspeech-hr)
+                        The hugging face wav2vec2 model that will be fine-
+                        tuned. If you don't know whichone to choose, look for
+                        the language family or a related language here:
+                        https://huggingface.co/models?pipeline_tag=automatic-
+                        speech-recognition&sort=downloads The default is a
+                        multilingual model trained on 56 languages. (default:
+                        voidful/wav2vec2-xlsr-multilingual-56)
   --output-model OUTPUT_MODEL
                         The name of the resulting fine-tuned model (default: None)
   --word-delimiter-token WORD_DELIMITER_TOKEN
                         The token separating words in the model. The default is a pipe instead of a space to make it more visible (default: |)
   --training-dataset-name TRAINING_DATASET_NAME
-                        The file name of the .csv training dataset containing the normalized reference text and the audio file path. See: create_dataset.py (default:
-                        None)
+                        The file name of the .csv training dataset containing the normalized reference text and the audio file path. See: create_dataset.py (default: None)
   --test-dataset-name TEST_DATASET_NAME
                         The file name of the .csv test dataset containing the normalized reference text and the audio file path. See: create_dataset.py (default: None)
   --no-cuda             Whether to use the CPU only (default: False)
@@ -181,30 +186,54 @@ CUDA_VISIBLE_DEVICES=3 python fine_tune.py --training-dataset-name training_poma
 This script takes as input an audio file and its reference .txt file and outputs a tab-seperated file with the onset time (in seconds), offset (in seconds), and the aligned word.
 
 ```
-usage: create_alignments.py [-h] [--model_name MODEL_NAME] [--no-cuda] [--wav WAV] [--ref REF] [--align-folder ALIGN_FOLDER]
-                            [--word-delimiter-reference WORD_DELIMITER_REFERENCE] [--delimiter DELIMITER] [--output-dir OUTPUT_DIR]
-                            [--show-plots-and-info] [--save-segments]
+usage: create_alignments.py [-h] [--model-name MODEL_NAME]
+                            [--lang-family LANG_FAMILY] [--no-cuda]
+                            [--wav WAV] [--ref REF]
+                            [--align-folder ALIGN_FOLDER]
+                            [--word-delimiter-reference WORD_DELIMITER_REFERENCE]
+                            [--delimiter DELIMITER] [--output-dir OUTPUT_DIR]
+                            [--show-plots-and-info] [--save-word-segments]
 
 Align a reference file and a corresponding wav file
 
 optional arguments:
   -h, --help            show this help message and exit
-  --model_name MODEL_NAME
-                        A hugging face pre-trained model (local or remote). (default: classla/wav2vec2-xls-r-parlaspeech-hr)
-  --no-cuda             Use this flag to run on CPUs only, even if a GPU is available (default: False)
+  --model-name MODEL_NAME
+                        A hugging face pre-trained model (local or remote). If
+                        you don't know whichone to choose, look for the
+                        language family or a related language here:
+                        https://huggingface.co/models?pipeline_tag=automatic-
+                        speech-recognition&sort=downloads (default: None)
+  --lang-family LANG_FAMILY
+                        In case you don't know which pre-trained model to use
+                        and you cannot look it up on huggingface, provide the
+                        language family and a relevant model will be selected
+                        for you.Currently supported options: ['slavic',
+                        'latin', 'baltic', 'arabic', 'cyrillic'] (default:
+                        None)
+  --no-cuda             Use this flag to run on CPUs only, even if a GPU is
+                        available (default: False)
   --wav WAV             the audio file that will be aligned (default: None)
-  --ref REF             The reference txt file with the transcription (default: None)
+  --ref REF             The reference txt file with the transcription
+                        (default: None)
   --align-folder ALIGN_FOLDER
-                        Path to a folder containing multiple .wav files and their reference .txt files. All files will be aligned. (default: None)
+                        Path to a folder containing multiple .wav files and
+                        their reference .txt files. All files will be aligned.
+                        (default: None)
   --word-delimiter-reference WORD_DELIMITER_REFERENCE
-                        The word delimiter token of the reference text. Usually it's just a blank space. (default: )
+                        The word delimiter token of the reference text.
+                        Usually it's just a blank space. (default: )
   --delimiter DELIMITER
-                        Output file delimiter (between onset, offset, and word) (default: )
+                        Output file delimiter (between onset, offset, and
+                        word) (default: )
   --output-dir OUTPUT_DIR
-                        The output dir containing all word segments (default: aligned_segments)
+                        The output dir containing all word segments (default:
+                        aligned_segments)
   --show-plots-and-info
-                        Use this flag to show all plots and alignment details (default: False)
-  --save-segments       Use this flag to save all word segments into individual .wav files (default: False)
+                        Use this flag to show all plots and alignment details
+                        (default: False)
+  --save-word-segments  Use this flag to save all word segments into
+                        individual .wav files (default: False)
   ```
 
 You can either provide i) a single pair using the --ref (reference) file and --wav (audio) file, or ii) an --align-folder containing multiple audio-reference pairs.
@@ -224,7 +253,9 @@ onset	offset	word
 6.16	6.46	isój
 ```
 
-The default model is a pre-trained one. To use your own, give the hugging face model using the `--model-name` flag. It can either be a remote hugging face model or a locally fine-tuned one.
+As mentioned in the help message above, there is no default model. You need to provide a hugging face pre-trained model (local or remote). If you don't have a model and you don't know which one to choose, look for the language family or a related language [here](https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads) and provide the model name using the `--model-name` flag. For instance, for the Pomak language which is an oral Slavic language, the model was `classla/wav2vec2-large-slavic-parlaspeech-hr` and it was selected from [here](https://huggingface.co/classla/wav2vec2-large-slavic-parlaspeech-hr).
+
+If you cannot chose a model from the Hugging Face space, use the `--lang-family` and a generic model for that language family will be selected for you. For instance, for Pomak you can use `--lang-family slavic`. In cases where such generic model doesn't exist, we automatically use a pre-trained multilingual model ([`voidful/wav2vec2-xlsr-multilingual-56`](https://huggingface.co/voidful/wav2vec2-xlsr-multilingual-56)).
 
 If you want to change the folder in which the alignment files will be saved, provide the target folder using the `--output-dir` flag.
 
@@ -241,28 +272,60 @@ You can use the following script to transcribe and evaluate a wav2vec model on a
 `python evaluate_asr.py -h`
 
 ```
-usage: evaluate_asr.py [-h] [--audio-path AUDIO_PATH] [--dataset-name DATASET_NAME] [--model MODEL] [--no-cuda] [--results-fname RESULTS_FNAME]
+usage: evaluate_asr.py [-h] [--audio-path AUDIO_PATH]
+                       [--dataset-name DATASET_NAME] [--model MODEL]
+                       [--checkpoint-id CHECKPOINT_ID] [--no-cuda]
+                       [--results-fname RESULTS_FNAME]
+                       [--txt-encoding TXT_ENCODING] [--lang-code LANG_CODE]
 
 Script to evaluate audio files using a transformer model
 
 optional arguments:
   -h, --help            show this help message and exit
   --audio-path AUDIO_PATH, -a AUDIO_PATH
-                        Path to audio files and their transcription (default: None)
+                        Path to audio files and their transcription. Use this
+                        option if you have a folder you want to evaluate, or
+                        the `--dataset-name` flag if you have generated a
+                        dataset (e.g., using create_dataset.py). (default:
+                        None)
   --dataset-name DATASET_NAME
-                        The file name of the .csv dataset containing the normalized reference text and the audio file path (default: None)
+                        The file name of the .csv dataset containing the
+                        normalized reference text and the audio file path
+                        (default: None)
   --model MODEL, -m MODEL
-                        Name of the transformer model (default: comodoro/wav2vec2-xls-r-300m-west-slavic-cv8)
-  --no-cuda             Whether to use the CPU only (default: False)
+                        Name of the transformer model (default:
+                        classla/wav2vec2-large-slavic-parlaspeech-hr)
+  --checkpoint-id CHECKPOINT_ID
+                        In case there are several model checkpoints, you can
+                        specify which one to use. If left empty, the latest
+                        checkpoint will be used. (default: None)
+  --no-cuda             Use this flag if you want to evaluate on CPU only
+                        (default: False)
   --results-fname RESULTS_FNAME
-                        Name of csv file in which the evaluation results will be stored (default: results.csv)
+                        Name of csv file in which the evaluation results will
+                        be stored (default: results.csv)
+  --txt-encoding TXT_ENCODING
+                        (It is only used when paired with --audio-path. The
+                        other option, --dataset-name, contains normalized
+                        texts). Reference text encoding. It is utf-8-sig for
+                        the Pomak dataset or utf-8 for most cases. (default:
+                        utf-8)
+  --lang-code LANG_CODE
+                        (It is only used when paired with --audio-path. The
+                        other option, --dataset-name, contains normalized
+                        texts).The (two-letter) language code (e.g., 'pk' for
+                        Pomak) is only important for num2words, i.e., for the
+                        conversion of numbers into words, which is a language-
+                        specific text normalization step. For more details see
+                        https://gitlab.com/ilsp-spmd-all/speech/asr-text-
+                        preprocessing (default: None)
 ```
 
 You can either evaluate a folder containing .wav and .txt files, or provide a dataset .csv file. For instance: 
 
-```
-python evaluate_asr.py --audio-path /data/scratch/filotis/audio_segments/16000 --results-fname results_studio_test_set.csv
-```
+`
+python evaluate_asr.py --audio-path /data/scratch/filotis/audio_segments/16000 --results-fname results_studio_test_set.csv --txt-encoding utf-8-sig --lang-code pk
+`
 
 will generate a .csv file (`results_studio_test_set.csv`) in the following format:
 
@@ -278,3 +341,13 @@ will generate a .csv file (`results_studio_test_set.csv`) in the following forma
 "/data/scratch/filotis/audio_segments/16000/R_32_n5WzHj_57.wav","razdelíli so vrítsi líryne i hasán si je atišlól pak na barčínono na kózyne","razdelíli so vrítsi líryne i hasán si je atišlól pak na barčínono na kózyne",0.0,0.0
 "/data/scratch/filotis/audio_segments/16000/R_08_NK9dIF_56.wav","nevǽstana hi víka","nevǽstana hi víka",0.0,0.0
 ```
+
+It is best, however, to use the dataset split that you created via `create_dataset.py` to fine-tune the model. In that case, run:
+
+`
+python evaluate_asr.py --dataset-name test_dataset.csv --results-fname results_studio_test_set.csv
+`
+
+## ASR wav file inference
+
+For inference, refer to [this README](api/README.md) in the `api` folder.
