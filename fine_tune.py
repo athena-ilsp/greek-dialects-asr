@@ -47,6 +47,7 @@ DEFAULT_MODEL_PER_LANG_FAMILY = {
     "cyrillic": "jonatasgrosman/wav2vec2-large-xlsr-53-russian",
 }
 
+
 class Wav2VecFineTuner:
     """class with helper scripts to allow fine-tuning of a wav2vec2 model"""
 
@@ -377,6 +378,7 @@ def get_model_name(model_name, language_family):
     print(f"Using model: {model_name}")
     return model_name
 
+
 def check_model_exists_locally(pretrained_model, local_pretrained=None):
     """ensure that a hugging face wav2vec2 pre-trained model exists locally.
     Download it if not"""
@@ -411,7 +413,9 @@ if __name__ == "__main__":
         vocab_fname="tmp_vocab.json",
     )
 
-    pretrained_model = get_model_name(args.pretrained_model, language_family=args.lang_family)
+    pretrained_model = get_model_name(
+        args.pretrained_model, language_family=args.lang_family
+    )
     ft_trainer = Wav2VecFineTuner(
         vocab_json_file="tmp_vocab.json",
         word_delimiter_token=args.word_delimiter_token,

@@ -27,6 +27,7 @@ from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 from text_normalizer import normalize_txt
 from fine_tune import get_model_name, DEFAULT_MODEL_PER_LANG_FAMILY
 
+
 def parse_arguments():
     """helper script to parse arguments"""
     parser = argparse.ArgumentParser(
