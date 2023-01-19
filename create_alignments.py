@@ -24,7 +24,6 @@ import torch
 import torchaudio
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
-from fine_tune import check_model_exists_locally
 from text_normalizer import normalize_txt
 
 # In practice, there aren't many relevant models for language groups.
@@ -32,7 +31,7 @@ from text_normalizer import normalize_txt
 # rough approximation and perhaps in most cases the multilingual model
 # (voidful/wav2vec2-xlsr-multilingual-56) would be more relevant.
 DEFAULT_MODEL_PER_LANG_FAMILY = {
-    "slavic": "classla/wav2vec2-large-slavic-parlaspeech-hr",  # "comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
+    "slavic": "comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
     "latin": "facebook/wav2vec2-large-romance-voxpopuli-v2",  # or the multilingual?
     "baltic": "facebook/wav2vec2-large-baltic-voxpopuli-v2",
     "arabic": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",  # though this excludes persian etc
@@ -375,9 +374,8 @@ def get_model_name(model_name, language_family):
         model_name = DEFAULT_MODEL_PER_LANG_FAMILY.get(
             language_family, "voidful/wav2vec2-xlsr-multilingual-56"
         )
-    check_model_exists_locally(pretrained_model=model_name)
     # return the model name
-    return os.path.basename(os.path.normpath(model_name))
+    return model_name
 
 
 if __name__ == "__main__":
@@ -399,18 +397,17 @@ if __name__ == "__main__":
     # make sure that the output folder (where will we store the alignments) exists
     os.makedirs(args.output_dir, exist_ok=True)
 
-    local_model_name = get_model_name(args.model_name, language_family=args.lang_family)
-    local_model_processor_name = (
-        local_model_name  # same as above but won't include a checkpoint
-    )
-    if os.path.isdir(local_model_name):
-        suffix = [i for i in os.listdir(local_model_name) if i.startswith("checkpoint")]
+    model_name = get_model_name(args.model_name, language_family=args.lang_family)
+    local_model_name = model_name
+    model_normpath = os.path.basename(os.path.normpath(model_name))
+    if os.path.isdir(model_normpath):
+        suffix = [i for i in os.listdir(model_normpath) if i.startswith("checkpoint")]
         if suffix:
             # if there are multiple, get the last checkpoint (sorted by name/num)
-            local_model_name = os.path.join(local_model_name, sorted(suffix)[-1])
+            local_model_name = os.path.join(model_normpath, sorted(suffix)[-1])
             print("Using checkpoint:", local_model_name)
     model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(device)
-    processor = Wav2Vec2Processor.from_pretrained(local_model_processor_name)
+    processor = Wav2Vec2Processor.from_pretrained(model_name)
     normalized_ref = []
     paths = []
     if args.align_folder:
