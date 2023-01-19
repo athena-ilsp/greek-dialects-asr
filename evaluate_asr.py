@@ -21,7 +21,7 @@ from datasets import load_dataset
 from jiwer import cer, wer
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
-from text_normalizer import normalize_txt
+from asr_text_normalizer.normalizer import cfg, normalize_txt
 
 
 def show_percentage(error_rate, dec_point=2):
@@ -127,6 +127,14 @@ class SpeechToTextEvaluation:
         references = []
         transcriptions = []
         audio_files = []
+        normalizer_config = cfg.NormalizeConfig(
+            lang=lang_code,
+            replace_characters=False,
+            do_lowercase=True,
+            remove_accents=False,
+            lexicalize_dates_and_numbers=True,
+            remove_punctuation=True,
+        )
         for audio_fname in audio_paths:
             reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
             if os.path.isfile(reference_fname):
@@ -138,10 +146,11 @@ class SpeechToTextEvaluation:
                 # if you want to convert numbers into words
                 references.append(
                     normalize_txt(
-                        reference_fname,
-                        do_lowercase=True,
+                        txt_path=reference_fname,
                         encoding=text_encoding,
-                        lang_code=lang_code,
+                        config=normalizer_config,
+                        nj=1,
+                        out_file=None,
                     )
                 )
             else:

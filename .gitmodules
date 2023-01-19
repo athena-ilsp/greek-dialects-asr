@@ -1,0 +1,4 @@
+[submodule "asr-text-preprocessing"]
+	path = asr-text-preprocessing
+	url = git@gitlab.com:ilsp-spmd-all/speech/asr-text-preprocessing.git
+

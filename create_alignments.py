@@ -24,8 +24,7 @@ import torch
 import torchaudio
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
-from text_normalizer import normalize_txt
-from fine_tune import get_model_name, DEFAULT_MODEL_PER_LANG_FAMILY
+from fine_tune import DEFAULT_MODEL_PER_LANG_FAMILY, get_model_name
 
 
 def parse_arguments():
@@ -58,7 +57,11 @@ def parse_arguments():
         "--wav", type=str, help="the audio file that will be aligned",
     )
     parser.add_argument(
-        "--ref", type=str, help="The reference txt file with the transcription",
+        "--ref",
+        type=str,
+        help="The *normalized* reference txt file with the transcription. "
+        "If you need to normalize the files, refer to: "
+        "python asr-text-preprocessing/asr_text_normalizer/normalizer.py -h",
     )
     parser.add_argument(
         "--align-folder",

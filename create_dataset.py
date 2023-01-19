@@ -6,8 +6,7 @@ from pathlib import Path
 
 import librosa
 import pandas as pd
-
-from text_normalizer import normalize_txt
+from asr_text_normalizer.normalizer import cfg, normalize_txt
 
 
 def create_dataset_csv(
@@ -44,6 +43,15 @@ def create_dataset_csv(
                 during text preprocessing.
     @excluded_strings: List containing audio file substrings that will be excluded from the dataset.
                        This is useful, for instance, if you want to exclude a speaker or a specific file ."""
+    if preprocess:
+        normalizer_config = cfg.NormalizeConfig(
+            lang=lang_code,
+            replace_characters=False,
+            do_lowercase=do_lowercase,
+            remove_accents=False,
+            lexicalize_dates_and_numbers=True,
+            remove_punctuation=True,
+        )
     audio_paths = Path(corpus_path).rglob("*.[wm][ap][v3]")  # wav or mp3
     normalized_ref = []
     paths = []
@@ -69,9 +77,10 @@ def create_dataset_csv(
             else:
                 normalized_text = normalize_txt(
                     txt_path=reference_fname,
-                    do_lowercase=do_lowercase,
                     encoding=encoding,
-                    lang_code=lang_code,
+                    config=normalizer_config,
+                    nj=1,
+                    out_file=None,
                 )
 
             if normalized_text:
