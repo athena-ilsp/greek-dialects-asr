@@ -25,19 +25,7 @@ import torchaudio
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
 from text_normalizer import normalize_txt
-
-# In practice, there aren't many relevant models for language groups.
-# Definitely not for indic groups, for instance. This dict is a very
-# rough approximation and perhaps in most cases the multilingual model
-# (voidful/wav2vec2-xlsr-multilingual-56) would be more relevant.
-DEFAULT_MODEL_PER_LANG_FAMILY = {
-    "slavic": "comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
-    "latin": "facebook/wav2vec2-large-romance-voxpopuli-v2",  # or the multilingual?
-    "baltic": "facebook/wav2vec2-large-baltic-voxpopuli-v2",
-    "arabic": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",  # though this excludes persian etc
-    "cyrillic": "jonatasgrosman/wav2vec2-large-xlsr-53-russian",
-}
-
+from fine_tune import get_model_name, DEFAULT_MODEL_PER_LANG_FAMILY
 
 def parse_arguments():
     """helper script to parse arguments"""
@@ -357,25 +345,6 @@ def get_emissions(processor, model, device, waveform):
             else None,
         ).logits
     return logits[0].cpu().detach()
-
-
-def get_model_name(model_name, language_family):
-    """The user can either provide a model name or the languge family.
-    Make sure that either information is available and that the final
-    model exists locally; if not, download it."""
-    if not (model_name or language_family):
-        sys.exit(
-            "Please provide a pretrained model (--model-name) or "
-            "the language family (--language-family)"
-        )
-
-    if language_family and not model_name:
-        # get the lang family model, or the (most) multilingual one as default
-        model_name = DEFAULT_MODEL_PER_LANG_FAMILY.get(
-            language_family, "voidful/wav2vec2-xlsr-multilingual-56"
-        )
-    # return the model name
-    return model_name
 
 
 if __name__ == "__main__":

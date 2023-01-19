@@ -8,6 +8,7 @@ import argparse
 import itertools
 import json
 import os
+import sys
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Union
 
@@ -33,6 +34,18 @@ from transformers import (
     Wav2Vec2Processor,
 )
 
+
+# In practice, there aren't many relevant models for language groups.
+# Definitely not for indic groups, for instance. This dict is a very
+# rough approximation and perhaps in most cases the multilingual model
+# (voidful/wav2vec2-xlsr-multilingual-56) would be more relevant.
+DEFAULT_MODEL_PER_LANG_FAMILY = {
+    "slavic": "comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
+    "latin": "facebook/wav2vec2-large-romance-voxpopuli-v2",  # or the multilingual?
+    "baltic": "facebook/wav2vec2-large-baltic-voxpopuli-v2",
+    "arabic": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",  # though this excludes persian etc
+    "cyrillic": "jonatasgrosman/wav2vec2-large-xlsr-53-russian",
+}
 
 class Wav2VecFineTuner:
     """class with helper scripts to allow fine-tuning of a wav2vec2 model"""
@@ -213,6 +226,13 @@ def parse_arguments():
         "The default is a multilingual model trained on 56 languages.",
     )
     parser.add_argument(
+        "--lang-family",
+        type=str,
+        help="In case you don't know which pre-trained model to use and you cannot look it up on "
+        "huggingface, provide the language family and a relevant model will be selected for you."
+        f"Currently supported options: {list(DEFAULT_MODEL_PER_LANG_FAMILY.keys())}",
+    )
+    parser.add_argument(
         "--output-model",
         required=True,
         help="The name of the resulting fine-tuned model",
@@ -338,6 +358,25 @@ class DataCollatorCTCWithPadding:
         return batch
 
 
+def get_model_name(model_name, language_family):
+    """The user can either provide a model name or the languge family.
+    Make sure that either information is available and that the final
+    model exists locally; if not, download it."""
+    if not (model_name or language_family):
+        sys.exit(
+            "Please provide a pretrained model (--model-name) or "
+            "the language family (--language-family)"
+        )
+
+    if language_family and not model_name:
+        # get the lang family model, or the (most) multilingual one as default
+        model_name = DEFAULT_MODEL_PER_LANG_FAMILY.get(
+            language_family, "voidful/wav2vec2-xlsr-multilingual-56"
+        )
+    # return the model name
+    print(f"Using model: {model_name}")
+    return model_name
+
 def check_model_exists_locally(pretrained_model, local_pretrained=None):
     """ensure that a hugging face wav2vec2 pre-trained model exists locally.
     Download it if not"""
@@ -372,10 +411,11 @@ if __name__ == "__main__":
         vocab_fname="tmp_vocab.json",
     )
 
+    pretrained_model = get_model_name(args.pretrained_model, language_family=args.lang_family)
     ft_trainer = Wav2VecFineTuner(
         vocab_json_file="tmp_vocab.json",
         word_delimiter_token=args.word_delimiter_token,
-        pretrained_model=args.pretrained_model,
+        pretrained_model=pretrained_model,
         output_model_name=args.output_model,
         no_cuda=args.no_cuda,
     )
