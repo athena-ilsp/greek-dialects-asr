@@ -134,12 +134,12 @@ class Num2Word_DE(Num2Word_EU):
         if cnum == 1:
             if nnum == 100 or nnum == 1000:
                 return ("ein" + ntext, nnum)
-            elif nnum < 10**6:
+            elif nnum < 10 ** 6:
                 return next
             ctext = "eine"
 
         if nnum > cnum:
-            if nnum >= 10**6:
+            if nnum >= 10 ** 6:
                 if cnum > 1:
                     if ntext.endswith("e"):
                         ntext += "n"
@@ -152,7 +152,7 @@ class Num2Word_DE(Num2Word_EU):
                 if nnum == 1:
                     ntext = "ein"
                 ntext, ctext = ctext, ntext + "und"
-            elif cnum >= 10**6:
+            elif cnum >= 10 ** 6:
                 ctext += " "
             val = cnum + nnum
 

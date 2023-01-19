@@ -490,10 +490,10 @@ class Num2Word_FI(lang_EU.Num2Word_EU):
         for word, n in zip(translated, range(max, 0, -6)):
             if n == 6:
                 # irregularity considering short scale and long scale
-                self.cards[10**9] = ("miljard", 5)
-                self.ords[10**9] = ("miljardi", 45)
-            self.cards[10**n] = (word + "iljoon", 10)
-            self.ords[10**n] = (word + "iljoona", 45)
+                self.cards[10 ** 9] = ("miljard", 5)
+                self.ords[10 ** 9] = ("miljardi", 45)
+            self.cards[10 ** n] = (word + "iljoon", 10)
+            self.ords[10 ** n] = (word + "iljoona", 45)
 
     def set_mid_numwords(self, cards, ords):
         for key, val in cards:

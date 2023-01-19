@@ -12,10 +12,36 @@ To run the docker container in the background, use the `--detach` flag:
 
 `docker run --detach --rm --name pomak-api-test -v $PWD/wav2vec2-pomak-model:/code/wav2vec2-model -p 18048:18048 pomak-api`
 
-# How to use
+# How to use the API
 
 If you have started the docker, you can either use the UI on the root endpoint, or call directly the `transcribe` endpoint. For instance, if you have set the docker on `chomsky.ilsp.gr:18048`, you can transcribe a `test.wav` file using curl:
 
 `curl -v -F "audio=@test.wav" -F align=False http://chomsky.ilsp.gr:18048/transcribe/`
 
 You can also transcribe other file types, such as .mp3 and .mp4; the file will be automatically converted into a .wav
+
+# How to get ASR inference
+
+To decode a single .wav file, use the following script:
+
+```
+usage: speech_to_text.py [-h] [--model-name MODEL_NAME] [--no-cuda] [--sample-rate SAMPLE_RATE]
+                         [--wav WAV] [--include-time-offsets]
+
+Generate a text output from a .wav file
+
+optional arguments:
+  -h, --help            show this help message and exit
+  --model-name MODEL_NAME
+                        A hugging face pre-trained model (local or remote).Alternative model:
+                        classla/wav2vec2-xls-r-parlaspeech-hr (default:
+                        comodoro/wav2vec2-xls-r-300m-west-slavic-cv8)
+  --no-cuda             Use this flag to run on CPUs only, even if a GPU is available (default:
+                        False)
+  --sample-rate SAMPLE_RATE, -sr SAMPLE_RATE
+                        The wav audio file sample rate (default: 16000)
+  --wav WAV             the audio file that will be aligned (default: None)
+  --include-time-offsets
+                        Use this flag to obtain the time offset of each audio file. (default:
+                        False)
+```

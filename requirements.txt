@@ -1,6 +1,6 @@
 librosa==0.9.1
 transformers==4.19.4
-torch==1.11.0
+torch==1.12.0
 jiwer==2.3.0
 numba==0.55.2
 numpy==1.22.4

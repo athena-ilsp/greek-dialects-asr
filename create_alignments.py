@@ -25,6 +25,7 @@ import torchaudio
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
 
 from text_normalizer import normalize_txt
+from fine_tune import get_model_name, DEFAULT_MODEL_PER_LANG_FAMILY
 
 
 def parse_arguments():
@@ -34,10 +35,18 @@ def parse_arguments():
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "--model_name",
+        "--model-name",
         type=str,
-        default="classla/wav2vec2-xls-r-parlaspeech-hr",
-        help="A hugging face pre-trained model (local or remote).",
+        help="A hugging face pre-trained model (local or remote). If you don't know which"
+        "one to choose, look for the language family or a related language here: "
+        "https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads",
+    )
+    parser.add_argument(
+        "--lang-family",
+        type=str,
+        help="In case you don't know which pre-trained model to use and you cannot look it up on "
+        "huggingface, provide the language family and a relevant model will be selected for you."
+        f"Currently supported options: {list(DEFAULT_MODEL_PER_LANG_FAMILY.keys())}",
     )
     parser.add_argument(
         "--no-cuda",
@@ -69,7 +78,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--output-dir",
-        default="aligned_segments",
+        default="alignment_files",
         help="The output dir containing all word segments",
     )
     parser.add_argument(
@@ -79,7 +88,7 @@ def parse_arguments():
         help="Use this flag to show all plots and alignment details",
     )
     parser.add_argument(
-        "--save-segments",
+        "--save-word-segments",
         action="store_true",
         default=False,
         help="Use this flag to save all word segments into individual .wav files",
@@ -358,16 +367,17 @@ if __name__ == "__main__":
     # make sure that the output folder (where will we store the alignments) exists
     os.makedirs(args.output_dir, exist_ok=True)
 
-    local_model_name = args.model_name
-    if os.path.isdir(local_model_name):
-        suffix = [i for i in os.listdir(local_model_name) if i.startswith("checkpoint")]
+    model_name = get_model_name(args.model_name, language_family=args.lang_family)
+    local_model_name = model_name
+    model_normpath = os.path.basename(os.path.normpath(model_name))
+    if os.path.isdir(model_normpath):
+        suffix = [i for i in os.listdir(model_normpath) if i.startswith("checkpoint")]
         if suffix:
             # if there are multiple, get the last checkpoint (sorted by name/num)
-            local_model_name = os.path.join(local_model_name, sorted(suffix)[-1])
+            local_model_name = os.path.join(model_normpath, sorted(suffix)[-1])
             print("Using checkpoint:", local_model_name)
     model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(device)
-    processor = Wav2Vec2Processor.from_pretrained(args.model_name)
-
+    processor = Wav2Vec2Processor.from_pretrained(model_name)
     normalized_ref = []
     paths = []
     if args.align_folder:
@@ -468,14 +478,14 @@ if __name__ == "__main__":
                 args.word_delimiter_reference,
             )
 
-        # Write the alignments to a csv file and (optionally) generate audio files for each segment
+        # Write the alignments to a .csv and (optionally) generate audio files for each word segment
         alignments = []
         for i in range(transcript.count(args.word_delimiter_reference) + 1):
             alignments.append(
                 get_segment(
                     word_segment=word_segments[i],
                     output_folder=args.output_dir,
-                    save_segments=args.save_segments,
+                    save_segments=args.save_word_segments,
                     sample_rate=16000,
                 )
             )

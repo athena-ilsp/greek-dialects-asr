@@ -21,14 +21,10 @@ def parse_arguments():
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "--wav",
-        type=str,
-        help="the audio file that will be segmented",
+        "--wav", type=str, help="the audio file that will be segmented",
     )
     parser.add_argument(
-        "--ref",
-        type=str,
-        help="The reference txt file with the transcription",
+        "--ref", type=str, help="The reference txt file with the transcription",
     )
     parser.add_argument(
         "--audio-dir",

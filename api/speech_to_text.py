@@ -14,11 +14,14 @@ def parse_arguments():
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
-        "--model_name",
+        "--model-name",
         type=str,
-        default="comodoro/wav2vec2-xls-r-300m-west-slavic-cv8",
+        default="voidful/wav2vec2-xlsr-multilingual-56",
         help="A hugging face pre-trained model (local or remote)."
-        "Alternative model: classla/wav2vec2-xls-r-parlaspeech-hr",
+        "If you don't know which one to choose, look for the "
+        "language family or a related language here: "
+        "https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads "
+        "The default is a multilingual model trained on 56 languages.",
     )
     parser.add_argument(
         "--no-cuda",
