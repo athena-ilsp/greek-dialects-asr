@@ -33,7 +33,9 @@ def parse_arguments():
         "--sample-rate", "-sr", default=16000, help="The wav audio file sample rate"
     )
     parser.add_argument(
-        "--wav", type=str, help="the audio file that will be aligned",
+        "--wav",
+        type=str,
+        help="the audio file that will be aligned",
     )
     parser.add_argument(
         "--include-time-offsets",

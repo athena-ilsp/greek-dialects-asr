@@ -34,7 +34,6 @@ from transformers import (
     Wav2Vec2Processor,
 )
 
-
 # In practice, there aren't many relevant models for language groups.
 # Definitely not for indic groups, for instance. This dict is a very
 # rough approximation and perhaps in most cases the multilingual model

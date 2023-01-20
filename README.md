@@ -2,11 +2,46 @@
 
 Speech-to-text solutions for low-resourced languages using wav2vec 
 
+## How to install
+
+The package requires python >= 3.6. It is best if you install the packages within a virtual environment. For instance, if you're using conda:
+
+```
+# create a virtual environment named stt that uses Python version 3.8
+conda create -y --name stt python=3.8
+conda install --force-reinstall -y -q --name stt -c conda-forge --file requirements.txt
+
+# activate the environment
+conda activate stt
+
+# some packages failed to install via conda. Install them using pip:
+pip install -r requirements.txt
+
+# to deactivate the environment run: conda deactivate
+```
+
+### Submodule
+
+Additionally, you need to install the submodule `asr_text_normalizer`:
+
+```
+# fetch the submodule
+git submodule update --init --recursive
+
+cd asr-text-preprocessing
+
+pip install .
+```
+
+You should now be able to run all the following scripts.
+
 ## Create a dataset
 
-Given a path that contains the audio files (.wav or .mp3) and the corresponding reference files in .txt format, you can easily create a .csv dataset using the following script:
+Given a path that contains the audio files and the corresponding reference files in .txt format, you can easily create a .csv dataset using the following script:
 
 `python create_dataset.py -h`
+
+Note that the audio files should be .wav *16kHz mono 16bit*. If you need to change the sample rate or the number of channels, use [this helper script](helper_scripts/README.md#convert-all-files-in-a-folder-to-16khz-mono)
 
 ```
 usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model
@@ -115,18 +150,12 @@ Some pre-processing steps that have to do with number/date processing are Pomak-
 - You provide a new language code, e.g., `el` for greek: `--lang-code el`
 - You provide the correct transcription file encoding if it's not utf-8 (for instance in Pomak it's: `--encoding utf-8-sig`)
 
-Additionally, you might need to edit `text_normalizer.py`:
-1. If you are interested in date conversion, add your language code to the `MONTHS` dict.
-2. If you are interested in number conversion, make sure your language code exists under the `num2words` folder (e.g., `lang_EN.py` for English.). If it doesn't exist, you will need to create a new file and edit it according to the language rules. If the text normalizer script doesn't find the corresponding file, it will throw a warning letting you know that the numbers will *not* be converted.
+Additionally, you might need to edit the submodule script `asr-text-preprocessing/asr_text_normalizer/normalizer.py`:
+1. If you are interested in date conversion, add your language code to the `MONTHS` dict (currently on L27)
+2. If you are interested in number conversion, make sure your language code exists under the `asr-text-preprocessing/asr_text_normalizer/num2words` folder (e.g., `lang_EN.py` for English.). If it doesn't exist, you will need to create a new file and edit it according to the language rules. If the text normalizer script doesn't find the corresponding file, it will throw a warning letting you know that the numbers will *not* be converted.
 3. If you want to simplify an alphabet (e.g., `ü -> u`, edit the `CHARS` dict)
 
-Currently, the following characters are being removed during pre-processing:
-
-```
-[\[\,\?\.\!\-\;\:\/\"\“\„\%\”\�\–'\`\«\»\(\)\—\’\…\³'̌\•\]]
-```
-
-If you want to remove more characters (e.g., the hashtag), add it to `chars_to_ignore`.
+Currently, all punctuation marks are being removed during processing.
 
 If your transcription files have been preprocessed already, use the `--no-preprocessing` flag and they will be loaded as is.
 
@@ -275,7 +304,7 @@ You can use the following script to transcribe and evaluate a wav2vec model on a
 usage: evaluate_asr.py [-h] [--audio-path AUDIO_PATH]
                        [--dataset-name DATASET_NAME] [--model MODEL]
                        [--checkpoint-id CHECKPOINT_ID] [--no-cuda]
-                       [--results-fname RESULTS_FNAME]
+                       [--results-fname RESULTS_FNAME] [--no-preprocessing]
                        [--txt-encoding TXT_ENCODING] [--lang-code LANG_CODE]
 
 Script to evaluate audio files using a transformer model
@@ -293,17 +322,25 @@ optional arguments:
                         normalized reference text and the audio file path
                         (default: None)
   --model MODEL, -m MODEL
-                        Name of the transformer model (default:
-                        classla/wav2vec2-large-slavic-parlaspeech-hr)
+                        A hugging face pre-trained model (local or remote). If
+                        you don't know whichone to choose, look for the
+                        language family or a related language here:
+                        https://huggingface.co/models?pipeline_tag=automatic-
+                        speech-recognition&sort=downloads (default: None)
   --checkpoint-id CHECKPOINT_ID
-                        In case there are several model checkpoints, you can
-                        specify which one to use. If left empty, the latest
-                        checkpoint will be used. (default: None)
+                        In case you use a local model and there are several
+                        model checkpoints, you can specify which one to use.
+                        If left empty, the latest checkpoint will be used.
+                        (default: None)
   --no-cuda             Use this flag if you want to evaluate on CPU only
                         (default: False)
   --results-fname RESULTS_FNAME
                         Name of csv file in which the evaluation results will
                         be stored (default: results.csv)
+  --no-preprocessing    Use this flag paired with --audio-path if the
+                        transcript is already preprocessed. The destination
+                        value is 'preprocess' which, by default, is set to
+                        True. (default: True)
   --txt-encoding TXT_ENCODING
                         (It is only used when paired with --audio-path. The
                         other option, --dataset-name, contains normalized

@@ -9,7 +9,6 @@ from fastapi import FastAPI, Form, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydub import AudioSegment
-
 from speech_to_text import SpeechToText
 
 app = FastAPI()
@@ -23,7 +22,8 @@ asr_service = SpeechToText(model_name=MODEL_NAME, use_cuda=False)
 
 @app.post("/transcribe/")
 async def create_upload_file(
-    audio: UploadFile, align: Union[bool, None] = Form(default=False),
+    audio: UploadFile,
+    align: Union[bool, None] = Form(default=False),
 ):
     """upload a file and transcribe it"""
     audio_contents = audio.file.read()
