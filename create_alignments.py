@@ -66,10 +66,16 @@ def parse_arguments():
         "python asr-text-preprocessing/asr_text_normalizer/normalizer.py -h",
     )
     parser.add_argument(
-        "--align-folder",
+        "--audio-folder",
         type=str,
-        help="Path to a folder containing multiple .wav files "
-        "and their reference .txt files. All files will be aligned.",
+        help="Path to a folder containing multiple .wav files",
+    )
+    parser.add_argument(
+        "--transcription-folder",
+        type=str,
+        help="Path to a folder containing the *normalized* reference .txt files of the "
+        "audio files above. You can leave it empty if the .txt files are in the same "
+        "folder as the audio files.",
     )
     parser.add_argument(
         "--word-delimiter-reference",
@@ -105,7 +111,7 @@ def get_trellis(emission, tokens, blank_id=0):
     """Compares emission (prediction) to transcript tokens (ground truth)"""
     num_frame = emission.size(0)
     num_tokens = len(tokens)
-
+    print(num_frame, num_tokens)
     # Trellis has extra dimensions for both time axis and tokens.
     # The extra dim for tokens represents <SoS> (start-of-sentence)
     # The extra dim for time axis is for simplification of the code.
@@ -335,37 +341,24 @@ def get_segment(word_segment, output_folder, save_segments, sample_rate=16000):
         torchaudio.save(filename, segment, sample_rate)
     return (onset, offset, word_segment.label)
 
-
-def get_emissions(processor, model, device, waveform):
-    """get the emissions"""
-    # the expected audio file is a 16kHz mono wav. If you use a stereo channel,
-    # the expected input is waveform[0, :] instead of waveform[:]
-    inputs = processor(
-        waveform[:],
-        sampling_rate=16_000,
-        return_tensors="pt",
-        padding=True,
-    ).to(device)
-    with torch.inference_mode():
-        logits = model(
-            inputs.input_values,
-            attention_mask=inputs.attention_mask
-            if "attention_mask" in inputs
-            else None,
-        ).logits
-    return logits[0].cpu().detach()
-
+def file_to_list(filename):
+    with open(filename) as f_in:
+        # strip lines and ignore empty ones
+        clean_lines = list(filter(None, (line.rstrip() for line in f_in)))
+    return clean_lines
 
 if __name__ == "__main__":
     args = parse_arguments()
 
     if not (
         (args.ref and args.wav)
-        or (args.align_folder and os.path.isdir(args.align_folder))
+        or (args.audio_folder and os.path.isdir(args.audio_folder))
     ):
         sys.exit(
             "Please provide either a .wav file (--wav) and its reference .txt file "
-            " (--ref) or a folder (--align-folder) containing multiple audio and reference files."
+            " (--ref) or a folder (--audio-folder) containing multiple audio files "
+            "(plus --transcription-folder if the normalized transcription files are "
+            "not in the same folder as the audio files)"
         )
 
     device = torch.device(
@@ -374,6 +367,12 @@ if __name__ == "__main__":
 
     # make sure that the output folder (where will we store the alignments) exists
     os.makedirs(args.output_dir, exist_ok=True)
+
+    if not args.transcription_folder:
+        print(
+            f"No transcription path specified, will look for .txt files in the audio path: {args.audio_path}"
+        )
+        args.transcription_folder = args.audio_folder
 
     model_name = get_model_name(args.model_name, language_family=args.lang_family)
     local_model_name = model_name
@@ -386,50 +385,62 @@ if __name__ == "__main__":
             print("Using checkpoint:", local_model_name)
     model = Wav2Vec2ForCTC.from_pretrained(local_model_name).to(device)
     processor = Wav2Vec2Processor.from_pretrained(model_name)
+
     normalized_ref = []
     paths = []
-    if args.align_folder:
-        audio_paths = Path(args.align_folder).rglob("*.[wm][ap][v3]")  # wav or mp3
+    if args.audio_folder:
+        audio_paths = Path(args.audio_folder).rglob("*.[wm][ap][v3]")  # wav or mp3
         for audio_fname in audio_paths:
-            reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
+            if args.audio_folder == args.transcription_folder:
+                reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
+            else:
+                reference_fname = os.path.join(
+                    args.transcription_folder,
+                    f"{os.path.splitext(os.path.basename(audio_fname))[0]}.txt",
+                )
             # proceed only if there's a reference file as well
             if os.path.isfile(reference_fname):
                 # load and normalize the reference file
                 normalized_ref.append(
-                    normalize_txt(reference_fname, do_lowercase=False)
+                    file_to_list(reference_fname)
                 )
                 paths.append(audio_fname)
     else:
         # otherwise just append the single example provided
         paths.append(args.wav)
         # load and normalize the reference file
-        normalized_ref.append(normalize_txt(args.ref, do_lowercase=False))
+        normalized_ref.append(file_to_list(args.ref))
 
     # iterate through the audio-reference pairs and align
     for transcript, audio_file in zip(normalized_ref, paths):
-        # the output filename is in the following format: alignments_[audio_file_name_stem].txt
+        # the output filename is in the following format: alignments_[audio_file_name_stem].lab
         alignments_filename = os.path.join(
-            args.output_dir, f"alignments_{Path(audio_file).stem}.txt"
+            args.output_dir, f"alignments_{Path(audio_file).stem}.lab"
         )
         if os.path.exists(alignments_filename):
             print(f"{alignments_filename} already exists; will skip alignment.")
             continue
-
+        print(f"Processing: {alignments_filename}")
         # convert transcript string to tokens
         with processor.as_target_processor():
             tokens = processor(transcript).input_ids
 
-        # load wav file
-        waveform, _ = torchaudio.load(audio_file)
         try:
-            emission = get_emissions(processor, model, device, waveform.squeeze())
+            with torch.inference_mode():
+                # load wav file
+                waveform, _ = torchaudio.load(audio_file)
+
+                emissions = model(waveform.to(device)).logits
+                #logits = torch.log_softmax(emissions, dim=-1)
+            emission = emissions[0].cpu().detach()
         except RuntimeError as e:
             torch.cuda.empty_cache()
             # we get CUDA mem error for these large audio files, skip them for now
-            print(f"CUDA mem issue, run on CPU: {audio_file}")
+            if 'CUDA' in e:
+                print(f"CUDA mem issue, run on CPU: {audio_file}")
+            else:
+                print(e)
             continue
-
-        predicted_transcript = processor.batch_decode(emission)
 
         if args.show_plots_and_info:
             plt.imshow(emission.T, aspect="auto")
@@ -439,9 +450,11 @@ if __name__ == "__main__":
             plt.ylabel("Labels")
             plt.autoscale()
             plt.show()
-
-        trellis = get_trellis(emission, tokens)
-
+        try:
+            trellis = get_trellis(emission, tokens)
+        except Exception as e:
+            print(e)
+            continue
         if args.show_plots_and_info:
             # visualize the path. This should show a trace of high prob. crossing the matrix
             plt.imshow(trellis[1:, 1:].T, origin="lower")

@@ -210,9 +210,46 @@ CUDA_VISIBLE_DEVICES=3 python fine_tune.py --training-dataset-name training_poma
 
 ## Align a .wav file to its reference text
 
-`python create_alignments.py -h`
+This script takes as input an audio file and its normalized reference .txt file and outputs a tab-seperated file with the onset time (in seconds), offset (in seconds), and the aligned word.
 
-This script takes as input an audio file and its reference .txt file and outputs a tab-seperated file with the onset time (in seconds), offset (in seconds), and the aligned word.
+*Note* that you need to provide normalized transcription files. You can use the following helper script to normalize them:
+
+`python helper_scripts/normalize_transcription_dir.py -h`
+
+```
+usage: normalize_transcription_dir.py [-h] --txt-path TXT_PATH [--out-file OUT_FILE] [--encoding ENCODING] [--lang LANG]
+                                      [--nj NJ] [--lowercase] [--remove-accents] [--remove-punctuation]
+                                      [--lexicalize-dates-and-numbers]
+
+Script to preprocess a text for ASR training and testing
+
+optional arguments:
+  -h, --help            show this help message and exit
+  --txt-path TXT_PATH, --text TXT_PATH, -t TXT_PATH
+                        Path to text folder (default: None)
+  --out-file OUT_FILE   Path to output text file (default: None)
+  --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak, or utf-8 for most other languages (default: utf-8)
+  --lang LANG           Language code; it is mainly needed for number/date conversion during normalization, or for the SpaCy
+                        model during tokenization. For instance, use 'pk' for Pomak or 'el' for Greek. If left empty, the dates
+                        and numbers will not be converted. (default: None)
+  --nj NJ               Number of jobs to use. Single thread by default (default: 1)
+  --lowercase, --no-lowercase
+                        Convert to lowercase (default: True)
+  --remove-accents, --no-remove-accents
+                        Remove accents from characters (default: False)
+  --remove-punctuation, --no-remove-punctuation
+                        Remove punctuation from sentences (default: True)
+  --lexicalize-dates-and-numbers, --no-lexicalize-dates-and-numbers
+                        Convert dates and numbers to lexical representations (default: True)
+```
+
+For instance, to preprocess the Pomak files:
+
+`python helper_scripts/normalize_transcription_dir.py --txt /data/filotis/studio_xanthis_16kHz/ref/ --lang pk --encoding utf-8-sig --nj 40 --lowercase --remove-punctuation --lexicalize`
+
+When you have normalized files, you can obtain the alignments:
+
+`python create_alignments.py -h`
 
 ```
 usage: create_alignments.py [-h] [--model-name MODEL_NAME]
