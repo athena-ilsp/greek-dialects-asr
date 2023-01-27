@@ -1,5 +1,5 @@
 """
-Script to evaluate audio files using a transformer model
+Script to evaluate audio files using a wav2vec2 model
 """
 
 import argparse
@@ -236,12 +236,11 @@ if __name__ == "__main__":
         default="results.csv",
     )
     parser.add_argument(
-        "--no-preprocessing",
+        "--preprocess",
         dest="preprocess",
-        action="store_false",
-        default=True,
-        help="Use this flag paired with --audio-path if the transcript is already "
-        "preprocessed. The destination value is 'preprocess' which, by default, is set to True.",
+        action="store_true",
+        default=False,
+        help="Use this flag if the transcript is *not* normalized and needs to be processed.",
     )
     parser.add_argument(
         "--txt-encoding",
@@ -252,8 +251,8 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--lang-code",
-        help="(It is only used when paired with --audio-path. The other option, "
-        "--dataset-name, contains normalized texts)."
+        help="(It is only used when paired with --audio-path and --preprocess. "
+        "The other option, --dataset-name, contains normalized texts)."
         "The (two-letter) language code (e.g., 'pk' for Pomak) is only important for "
         "num2words, i.e., for the conversion of numbers into words, which is a language-specific "
         "text normalization step. For more details see "

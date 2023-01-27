@@ -36,7 +36,7 @@ def parse_arguments():
     parser.add_argument(
         "--model-name",
         type=str,
-        help="A hugging face pre-trained model (local or remote). If you don't know which"
+        help="A hugging face pre-trained model (local or remote). If you don't know which "
         "one to choose, look for the language family or a related language here: "
         "https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads",
     )
@@ -111,7 +111,8 @@ def get_trellis(emission, tokens, blank_id=0):
     """Compares emission (prediction) to transcript tokens (ground truth)"""
     num_frame = emission.size(0)
     num_tokens = len(tokens)
-    print(num_frame, num_tokens)
+    # print([len(i) for i in tokens])
+
     # Trellis has extra dimensions for both time axis and tokens.
     # The extra dim for tokens represents <SoS> (start-of-sentence)
     # The extra dim for time axis is for simplification of the code.
@@ -281,6 +282,25 @@ def merge_words(segments, word_delimiter):
     return words
 
 
+def get_emissions(processor, model, device, waveform):
+    with torch.inference_mode():
+        inputs = processor(
+            waveform[:],
+            sampling_rate=16_000,
+            return_tensors="pt",
+            padding=True,
+        ).to(device)
+
+        logits = model(
+            inputs.input_values,
+            attention_mask=inputs.attention_mask
+            if "attention_mask" in inputs
+            else None,
+        ).logits
+        logits = torch.log_softmax(logits, dim=-1)
+    return logits[0].cpu().detach()
+
+
 def plot_alignments(
     trellis, segments, word_segments, waveform, word_delimiter_token, sample_rate=16000
 ):
@@ -341,11 +361,13 @@ def get_segment(word_segment, output_folder, save_segments, sample_rate=16000):
         torchaudio.save(filename, segment, sample_rate)
     return (onset, offset, word_segment.label)
 
+
 def file_to_list(filename):
     with open(filename) as f_in:
         # strip lines and ignore empty ones
         clean_lines = list(filter(None, (line.rstrip() for line in f_in)))
     return clean_lines
+
 
 if __name__ == "__main__":
     args = parse_arguments()
@@ -401,9 +423,7 @@ if __name__ == "__main__":
             # proceed only if there's a reference file as well
             if os.path.isfile(reference_fname):
                 # load and normalize the reference file
-                normalized_ref.append(
-                    file_to_list(reference_fname)
-                )
+                normalized_ref.append(file_to_list(reference_fname))
                 paths.append(audio_fname)
     else:
         # otherwise just append the single example provided
@@ -425,21 +445,14 @@ if __name__ == "__main__":
         with processor.as_target_processor():
             tokens = processor(transcript).input_ids
 
+        # load wav file
+        waveform, _ = torchaudio.load(audio_file)
         try:
-            with torch.inference_mode():
-                # load wav file
-                waveform, _ = torchaudio.load(audio_file)
-
-                emissions = model(waveform.to(device)).logits
-                #logits = torch.log_softmax(emissions, dim=-1)
-            emission = emissions[0].cpu().detach()
+            emission = get_emissions(processor, model, device, waveform.squeeze())
         except RuntimeError as e:
             torch.cuda.empty_cache()
             # we get CUDA mem error for these large audio files, skip them for now
-            if 'CUDA' in e:
-                print(f"CUDA mem issue, run on CPU: {audio_file}")
-            else:
-                print(e)
+            print(f"CUDA mem issue, run on CPU: {audio_file}. Error: {e}")
             continue
 
         if args.show_plots_and_info:
@@ -450,11 +463,13 @@ if __name__ == "__main__":
             plt.ylabel("Labels")
             plt.autoscale()
             plt.show()
-        try:
-            trellis = get_trellis(emission, tokens)
-        except Exception as e:
-            print(e)
-            continue
+
+        # try:
+        trellis = get_trellis(emission, tokens)
+        # except Exception as e:
+        #    print(e)
+        #    continue
+
         if args.show_plots_and_info:
             # visualize the path. This should show a trace of high prob. crossing the matrix
             plt.imshow(trellis[1:, 1:].T, origin="lower")
@@ -464,6 +479,7 @@ if __name__ == "__main__":
 
         # traverse the trellis following the elements with high probability (backtrack)
         path = backtrack(trellis, emission, tokens)
+
         if args.show_plots_and_info:
             for p in path:
                 print(p)

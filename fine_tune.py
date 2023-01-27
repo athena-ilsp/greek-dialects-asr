@@ -194,7 +194,7 @@ class Wav2VecFineTuner:
         cer_result = cer(truth=label_str, hypothesis=pred_str)
         return {"wer": wer_result, "cer": cer_result}
 
-    def train_model(self, training_set, test_set, use_padding=True):
+    def train_model(self, training_set, eval_set, use_padding=True):
         """start model training/fine-tuning"""
         trainer = Trainer(
             model=self.model,
@@ -204,7 +204,7 @@ class Wav2VecFineTuner:
             args=self.training_args,
             compute_metrics=self.compute_metrics,
             train_dataset=training_set,
-            eval_dataset=test_set,
+            eval_dataset=eval_set,
             tokenizer=self.processor.feature_extractor,
         )
         trainer.train()
@@ -219,11 +219,9 @@ def parse_arguments():
 
     parser.add_argument(
         "--pretrained-model",
-        default="voidful/wav2vec2-xlsr-multilingual-56",
-        help="The hugging face wav2vec2 model that will be fine-tuned. If you don't know which"
+        help="The hugging face wav2vec2 model that will be fine-tuned. If you don't know which "
         "one to choose, look for the language family or a related language here: "
-        "https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads "
-        "The default is a multilingual model trained on 56 languages.",
+        "https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads ",
     )
     parser.add_argument(
         "--lang-family",
@@ -250,8 +248,9 @@ def parse_arguments():
         required=True,
     )
     parser.add_argument(
-        "--test-dataset-name",
-        help="The file name of the .csv test dataset containing the "
+        "--eval-dataset-name",
+        "--validation-dataset-name",
+        help="The file name of the .csv validation dataset containing the "
         "normalized reference text and the audio file path. See: create_dataset.py",
         required=True,
     )
@@ -373,8 +372,8 @@ def get_model_name(model_name, language_family):
         model_name = DEFAULT_MODEL_PER_LANG_FAMILY.get(
             language_family, "voidful/wav2vec2-xlsr-multilingual-56"
         )
-    # return the model name
     print(f"Using model: {model_name}")
+    # return the model name
     return model_name
 
 
@@ -398,12 +397,12 @@ def check_model_exists_locally(pretrained_model, local_pretrained=None):
 if __name__ == "__main__":
     args = parse_arguments()
 
-    # load training and test datasets
-    data_files = {"train": args.training_dataset_name, "test": args.test_dataset_name}
+    # load training and eval datasets
+    data_files = {"train": args.training_dataset_name, "eval": args.eval_dataset_name}
     dataset = load_dataset("csv", data_files=data_files)
 
     training_dataset = dataset["train"]
-    test_dataset = dataset["test"]
+    eval_dataset = dataset["eval"]
 
     # create the vocab.json file
     create_vocab_dict(
@@ -427,14 +426,14 @@ if __name__ == "__main__":
     # To use batched, change prepare_dataset() to load
     # the wav files in batches and add batched=True, batch_size=16 arguments to map()
     training_dataset = training_dataset.map(ft_trainer.prepare_dataset)
-    test_dataset = test_dataset.map(ft_trainer.prepare_dataset)
+    eval_dataset = eval_dataset.map(ft_trainer.prepare_dataset)
 
     # remove redundant columns
     training_dataset = training_dataset.remove_columns(["array", "path", "sentence"])
-    test_dataset = test_dataset.remove_columns(["array", "path", "sentence"])
+    eval_dataset = eval_dataset.remove_columns(["array", "path", "sentence"])
 
     # start training
-    ft_trainer.train_model(training_set=training_dataset, test_set=test_dataset)
+    ft_trainer.train_model(training_set=training_dataset, eval_set=eval_dataset)
 
     # remove temporary vocab.json at the end of training
     if os.path.exists("tmp_vocab.json"):

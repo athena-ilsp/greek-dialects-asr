@@ -4,21 +4,46 @@ Speech-to-text solutions for low-resourced languages using wav2vec
 
 ## How to install
 
-The package requires python >= 3.6. It is best if you install the packages within a virtual environment. For instance, if you're using conda:
+The package requires python >= 3.7. It is best if you install the packages within a virtual environment. For instance, if you're using conda:
 
 ```
 # create a virtual environment named stt that uses Python version 3.8
 conda create -y --name stt python=3.8
-conda install --force-reinstall -y -q --name stt -c conda-forge --file requirements.txt
 
 # activate the environment
 conda activate stt
-
-# some packages failed to install via conda. Install them using pip:
-pip install -r requirements.txt
-
-# to deactivate the environment run: conda deactivate
 ```
+
+You can install the requirements via conda:
+`conda install --force-reinstall -y -q --name stt -c conda-forge --file requirements.txt`
+
+But most likely some packages will fail to install via conda. You can install part of them or all of them using pip:
+
+`pip install -r requirements.txt`
+
+If you want to deactivate the environment run: `conda deactivate`
+
+*Note*: Depending on your CUDA version, you might need to install a different PyTorch version, otherwise you might end up with a version that only utilizes the CPU. For instance, borges has CUDA 11.4. Install via:
+
+`pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu114`
+
+which results in the following torch* version:
+
+```
+torch==1.13.1
+torchaudio==0.13.1
+torchvision==0.14.1
+```
+
+To ensure you have properly installed torch:
+
+```
+>>> import torch
+>>> torch.cuda.is_available()
+True
+```
+
+And make sure you do not get any CUDA-related messages regarding incompatibility when running the scripts (e.g., fine_tune.py)
 
 ### Submodule
 
@@ -50,7 +75,7 @@ usage: Script to create a dataset in a csv format in order to use it with the da
        [--training-decimal-fraction TRAINING_DECIMAL_FRACTION]
        [--eval-decimal-fraction EVAL_DECIMAL_FRACTION]
        [--test-decimal-fraction TEST_DECIMAL_FRACTION] [--seed SEED]
-       [--encoding ENCODING] [--lang-code LANG_CODE] [--no-preprocessing]
+       [--encoding ENCODING] [--lang-code LANG_CODE] [--preprocess]
        [--no-lowercasing] [--exclude-files [EXCLUDE_FILES ...]]
 
 options:
@@ -96,19 +121,11 @@ options:
   --lang-code LANG_CODE
                         Language code; it is mainly needed for number/date
                         conversion. (default: pk)
-  --no-preprocessing    Use this flag if the transcript is already
-                        preprocessed. The destination value is 'preprocess'
-                        which, by default, is set to True. (default: True)
-  --no-lowercasing      Use this flag to disable text lowercasing when pre-
-                        processing. The destination value is 'lowercase'
-                        which, by default, is set to True. (default: True)
+  --preprocess          Use this flag if the transcript is *not* normalized and needs to be processed. (default: False)
+  --no-lowercasing      Use this flag to disable text lowercasing when pre-processing. The destination value is 'lowercase' which, by default, is set to True. (default: True)
   --exclude-files [EXCLUDE_FILES ...]
-                        To exclude certain speakers or file ids from the
-                        dataset, give the corresponding speaker/file ids. For
-                        instance, --exclude-speakers 9G75fk will exclude all
-                        files from speaker 9G75fk. --exclude-speakers 9G75fk
-                        R_01 will additionally exclude the audio file R_01 by
-                        any speaker (default: None)
+                        To exclude certain speakers or file ids from the dataset, give the corresponding speaker/file ids. For instance, --exclude-speakers 9G75fk will exclude all files from speaker 9G75fk.
+                        --exclude-speakers 9G75fk R_01 will additionally exclude the audio file R_01 by any speaker (default: None)
 ```
 
 For instance:
@@ -145,7 +162,7 @@ For instance, `--exclude-files n5WzHj R_32` will exclude all files by speaker `n
 
 # How to create a dataset in other languages:
 
-Some pre-processing steps that have to do with number/date processing are Pomak-specific at the moment. To use with a new language, make sure:
+If your transcription files are not normalized, use the `--preprocess` option. Some pre-processing steps that have to do with number/date processing are Pomak-specific at the moment. To use with a new language, make sure:
 
 - You provide a new language code, e.g., `el` for greek: `--lang-code el`
 - You provide the correct transcription file encoding if it's not utf-8 (for instance in Pomak it's: `--encoding utf-8-sig`)
@@ -157,8 +174,6 @@ Additionally, you might need to edit the submodule script `asr-text-preprocessin
 
 Currently, all punctuation marks are being removed during processing.
 
-If your transcription files have been preprocessed already, use the `--no-preprocessing` flag and they will be loaded as is.
-
 ## Fine-tune a model
 
 To adapt a model on your own data, use the above generated csv dataset file and the fine_tune.py script:
@@ -167,46 +182,44 @@ To adapt a model on your own data, use the above generated csv dataset file and 
 
 ```
 usage: Script to fine-tune a wav2vec model [-h] [--pretrained-model PRETRAINED_MODEL] --output-model OUTPUT_MODEL
-[--word-delimiter-token WORD_DELIMITER_TOKEN] --training-dataset-name TRAINING_DATASET_NAME --test-dataset-name TEST_DATASET_NAME [--no-cuda]
+[--word-delimiter-token WORD_DELIMITER_TOKEN] --training-dataset-name TRAINING_DATASET_NAME --eval-dataset-name EVAL_DATASET_NAME [--no-cuda]
 
 options:
   -h, --help            show this help message and exit
   --pretrained-model PRETRAINED_MODEL
-                        The hugging face wav2vec2 model that will be fine-
-                        tuned. If you don't know whichone to choose, look for
-                        the language family or a related language here:
-                        https://huggingface.co/models?pipeline_tag=automatic-
-                        speech-recognition&sort=downloads The default is a
-                        multilingual model trained on 56 languages. (default:
-                        voidful/wav2vec2-xlsr-multilingual-56)
+                        The hugging face wav2vec2 model that will be fine-tuned. If you don't know whichone to choose, look for the language family or a related language here:
+                        https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads (default: None)
+  --lang-family LANG_FAMILY
+                        In case you don't know which pre-trained model to use and you cannot look it up on huggingface, provide the language family and a relevant model will be selected for you.Currently
+                        supported options: ['slavic', 'latin', 'baltic', 'arabic', 'cyrillic'] (default: None)
   --output-model OUTPUT_MODEL
                         The name of the resulting fine-tuned model (default: None)
   --word-delimiter-token WORD_DELIMITER_TOKEN
                         The token separating words in the model. The default is a pipe instead of a space to make it more visible (default: |)
   --training-dataset-name TRAINING_DATASET_NAME
                         The file name of the .csv training dataset containing the normalized reference text and the audio file path. See: create_dataset.py (default: None)
-  --test-dataset-name TEST_DATASET_NAME
-                        The file name of the .csv test dataset containing the normalized reference text and the audio file path. See: create_dataset.py (default: None)
+  --eval-dataset-name EVAL_DATASET_NAME, --validation-dataset-name EVAL_DATASET_NAME
+                        The file name of the .csv validation dataset containing the normalized reference text and the audio file path. See: create_dataset.py (default: None)
   --no-cuda             Whether to use the CPU only (default: False)
 ```
 
 For instance:
 
-```python fine_tune.py --training-dataset-name training_pomak_web_voice_collection.csv --test-dataset-name test_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo```
+`python fine_tune.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-xlsr-west-slavic-pomak --lang-family slavic`
 
-If you want to train a different model, use the `--pretrained-model` flag:
+Will select the generic west-slavic model: `comodoro/wav2vec2-xls-r-300m-west-slavic-cv8`.
 
-```python fine_tune.py --pretrained-model facebook/wav2vec2-large-xlsr-53 --training-dataset-name training_pomak_web_voice_collection.csv --test-dataset-name test_pomak_web_voice_collection.csv --output-model wav2vec2-large-xlsr-53-pomak```
+If you want to train a different model, use the `--pretrained-model` flag instead:
+
+`python fine_tune.py --pretrained-model classla/wav2vec2-large-slavic-parlaspeech-hr --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-parlaspeech-pomak`
 
 The default word delimiter token is the pipe. If you want to change it to a blank space, use this flag: `---word-delimiter-token ' '`
 
 In the unlikely case you want to train the model on a CPU-only, use the `--no-cuda` flag.
 
-*Note*: If you do not set a specific CUDA number, it will look for the first one (CUDA 0). Do specify a different one, make sure you assign a number using `CUDA_VISIBLE_DEVICES`:
+*Note*: If you do not set a specific CUDA number, it will look for the first one (CUDA 0). To specify a different one, make sure you assign a number using `CUDA_VISIBLE_DEVICES`:
 
-```
-CUDA_VISIBLE_DEVICES=3 python fine_tune.py --training-dataset-name training_pomak_web_voice_collection.csv --test-dataset-name test_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo
-```
+`CUDA_VISIBLE_DEVICES=3 python fine_tune.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo --lang slavic`
 
 ## Align a .wav file to its reference text
 
@@ -228,9 +241,12 @@ optional arguments:
   --txt-path TXT_PATH, --text TXT_PATH, -t TXT_PATH
                         Path to text folder (default: None)
   --out-file OUT_FILE   Path to output text file (default: None)
-  --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak, or utf-8 for most other languages (default: utf-8)
-  --lang LANG           Language code; it is mainly needed for number/date conversion during normalization, or for the SpaCy
-                        model during tokenization. For instance, use 'pk' for Pomak or 'el' for Greek. If left empty, the dates
+  --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak,
+                        or utf-8 for most other languages (default: utf-8)
+  --lang LANG           Language code; it is mainly needed for number/date
+                        conversion during normalization, or for the SpaCy
+                        model during tokenization. For instance, use 'pk'
+                        for Pomak or 'el' for Greek. If left empty, the dates
                         and numbers will not be converted. (default: None)
   --nj NJ               Number of jobs to use. Single thread by default (default: 1)
   --lowercase, --no-lowercase
@@ -341,7 +357,7 @@ You can use the following script to transcribe and evaluate a wav2vec model on a
 usage: evaluate_asr.py [-h] [--audio-path AUDIO_PATH]
                        [--dataset-name DATASET_NAME] [--model MODEL]
                        [--checkpoint-id CHECKPOINT_ID] [--no-cuda]
-                       [--results-fname RESULTS_FNAME] [--no-preprocessing]
+                       [--results-fname RESULTS_FNAME] [--preprocess]
                        [--txt-encoding TXT_ENCODING] [--lang-code LANG_CODE]
 
 Script to evaluate audio files using a transformer model
@@ -374,10 +390,8 @@ optional arguments:
   --results-fname RESULTS_FNAME
                         Name of csv file in which the evaluation results will
                         be stored (default: results.csv)
-  --no-preprocessing    Use this flag paired with --audio-path if the
-                        transcript is already preprocessed. The destination
-                        value is 'preprocess' which, by default, is set to
-                        True. (default: True)
+  --preprocess          Use this flag if the transcript is *not* normalized and
+                        needs to be processed. (default: False)
   --txt-encoding TXT_ENCODING
                         (It is only used when paired with --audio-path. The
                         other option, --dataset-name, contains normalized

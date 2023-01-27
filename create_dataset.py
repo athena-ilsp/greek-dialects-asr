@@ -82,6 +82,8 @@ def create_dataset_csv(
                     nj=1,
                     out_file=None,
                 )
+                # the output is a list, convert to a string
+                normalized_text = " ".join(normalized_text)
 
             if normalized_text:
                 # make sure that the normalized text contains words
@@ -196,12 +198,11 @@ def parse_arguments():
         default="pk",
     )
     parser.add_argument(
-        "--no-preprocessing",
+        "--preprocess",
         dest="preprocess",
-        action="store_false",
-        default=True,
-        help="Use this flag if the transcript is already preprocessed. The destination value is "
-        "'preprocess' which, by default, is set to True.",
+        action="store_true",
+        default=False,
+        help="Use this flag if the transcript is *not* normalized and needs to be processed.",
     )
     parser.add_argument(
         "--no-lowercasing",
