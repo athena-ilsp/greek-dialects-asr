@@ -8,7 +8,7 @@ The package requires python >= 3.7. It is best if you install the packages withi
 
 ```
 # create a virtual environment named stt that uses Python version 3.8
-conda create -y --name stt python=3.8
+conda create -y --name stt python=3.9
 
 # activate the environment
 conda activate stt
@@ -332,7 +332,7 @@ usage: evaluate_asr.py [-h] [--audio-path AUDIO_PATH]
                        [--dataset-name DATASET_NAME] [--model MODEL]
                        [--checkpoint-id CHECKPOINT_ID] [--no-cuda]
                        [--results-fname RESULTS_FNAME] [--preprocess]
-                       [--txt-encoding TXT_ENCODING] [--lang-code LANG_CODE]
+                       [--encoding TXT_ENCODING] [--lang-code LANG_CODE]
 
 Script to evaluate audio files using a transformer model
 
@@ -349,8 +349,8 @@ optional arguments:
                         normalized reference text and the audio file path
                         (default: None)
   --model MODEL, -m MODEL
-                        A hugging face pre-trained model (local or remote). If
-                        you don't know whichone to choose, look for the
+                        A hugging face pre-trained model (local or remote).
+                        If you don't know whichone to choose, look for the
                         language family or a related language here:
                         https://huggingface.co/models?pipeline_tag=automatic-
                         speech-recognition&sort=downloads (default: None)
@@ -364,21 +364,19 @@ optional arguments:
   --results-fname RESULTS_FNAME
                         Name of csv file in which the evaluation results will
                         be stored (default: results.csv)
-  --preprocess          Use this flag if the transcript is *not* normalized and
-                        needs to be processed. (default: False)
-  --txt-encoding TXT_ENCODING
-                        (It is only used when paired with --audio-path. The
+  --preprocess          Use this flag if the transcript is *not* normalized
+                        and needs to be processed. (default: False)
+  --encoding ENCODING   (It is only used when paired with --audio-path. The
                         other option, --dataset-name, contains normalized
-                        texts). Reference text encoding. It is utf-8-sig for
-                        the Pomak dataset or utf-8 for most cases. (default:
-                        utf-8)
+                        texts). Reference text encoding. (default: utf-8)
   --lang-code LANG_CODE
-                        (It is only used when paired with --audio-path. The
-                        other option, --dataset-name, contains normalized
-                        texts).The (two-letter) language code (e.g., 'pk' for
-                        Pomak) is only important for num2words, i.e., for the
-                        conversion of numbers into words, which is a language-
-                        specific text normalization step. For more details see
+                        (It is only used when paired with --audio-path and
+                        --preprocess. The other option, --dataset-name,
+                        contains normalized texts).The (two-letter) language
+                        code (e.g., 'pk' for Pomak) is only important for
+                        num2words, i.e., for the conversion of numbers into
+                        words, which is a language-specific text
+                        normalization step. For more details see
                         https://gitlab.com/ilsp-spmd-all/speech/asr-text-
                         preprocessing (default: None)
 ```
@@ -386,7 +384,7 @@ optional arguments:
 You can either evaluate a folder containing .wav and .txt files, or provide a dataset .csv file. For instance: 
 
 `
-python evaluate_asr.py --audio-path /data/scratch/filotis/audio_segments/16000 --results-fname results_studio_test_set.csv --txt-encoding utf-8-sig --lang-code pk
+python evaluate_asr.py --audio-path /data/scratch/filotis/audio_segments/16000 --results-fname results_studio_test_set.csv --model-name classla/wav2vec2-large-slavic-parlaspeech-hr
 `
 
 will generate a .csv file (`results_studio_test_set.csv`) in the following format:
@@ -407,7 +405,7 @@ will generate a .csv file (`results_studio_test_set.csv`) in the following forma
 It is best, however, to use the dataset split that you created via `create_dataset.py` to fine-tune the model. In that case, run:
 
 `
-python evaluate_asr.py --dataset-name test_dataset.csv --results-fname results_studio_test_set.csv
+python evaluate_asr.py --dataset-name test_dataset.csv --results-fname results_studio_test_set.csv --model-name classla/wav2vec2-large-slavic-parlaspeech-hr
 `
 
 ## ASR wav file inference

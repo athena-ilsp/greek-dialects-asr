@@ -16,8 +16,6 @@ from git import Repo
 
 if "CUDA_VISIBLE_DEVICES" not in os.environ:
     # it's important that this is set BEFORE pytorch/transformers are imported
-
-    print("Setting CUDA device to 0")
     os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 
 import librosa
@@ -91,6 +89,7 @@ class Wav2VecFineTuner:
         self.device = torch.device(
             "cpu" if (args.no_cuda or not torch.cuda.is_available()) else "cuda"
         )
+        print(f"Running script on {self.device}")
         if self.device != "cpu":
             # empty cache memory, I've encountered GPU mem issues due to fragmentation
             torch.cuda.empty_cache()

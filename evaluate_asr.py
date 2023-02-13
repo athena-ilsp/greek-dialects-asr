@@ -11,8 +11,6 @@ from pathlib import Path
 
 if "CUDA_VISIBLE_DEVICES" not in os.environ:
     # it's important that this is set BEFORE pytorch/transformers are imported
-
-    print("Setting CUDA device to 0")
     os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 
 import librosa
@@ -88,6 +86,7 @@ class SpeechToTextEvaluation:
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() and use_cuda else "cpu"
         )
+        print(f"Running script on {self.device}")
         local_model_name = model_name
         if os.path.isdir(local_model_name):
             suffix = [
