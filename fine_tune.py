@@ -57,6 +57,7 @@ class Wav2VecFineTuner:
         pretrained_model,
         output_model_name,
         no_cuda,
+        epochs,
     ):
         tokenizer = Wav2Vec2CTCTokenizer(
             vocab_json_file,
@@ -124,6 +125,7 @@ class Wav2VecFineTuner:
             mask_time_prob=0.05,
             layerdrop=0.1,
             ctc_loss_reduction="mean",
+            ctc_zero_infinity=True,
             pad_token_id=self.processor.tokenizer.pad_token_id,
             state_dict=state_dict,  # added due to different vocab size
             vocab_size=len(self.processor.tokenizer),
@@ -143,7 +145,7 @@ class Wav2VecFineTuner:
             gradient_checkpointing=True,  # to save GPU mem
             eval_accumulation_steps=4,
             # num epochs: found via load_best_model_at_end, I initially let it run for 100 epochs
-            num_train_epochs=30,
+            num_train_epochs=epochs,
             fp16=False,  # set to False to save mem. Can only use with CUDA
             logging_steps=200,
             learning_rate=1e-3,  # was: 3e-4,
@@ -158,7 +160,7 @@ class Wav2VecFineTuner:
             # if it's steps (instead of epoch), `save_steps` must be a round multiple of eval_steps
             save_strategy="epoch",
             evaluation_strategy="epoch",
-            metric_for_best_model="eval_wer",  # could also be "eval_loss"
+            metric_for_best_model="eval_wer",  # could also be "eval_loss". Neither produces optimal results
             # set to True if metric_for_best_model is set to a value that you're trying to maximize
             greater_is_better=False,
         )
@@ -259,6 +261,12 @@ def parse_arguments():
         help="Whether to use the CPU only",
         default=False,
         action="store_true",
+    )
+    parser.add_argument(
+        "--epochs",
+        help="Number of training epochs",
+        default=35,
+        type=int,
     )
     return parser.parse_args()
 
@@ -420,6 +428,7 @@ if __name__ == "__main__":
         pretrained_model=pretrained_model,
         output_model_name=args.output_model,
         no_cuda=args.no_cuda,
+        epochs=args.epochs,
     )
 
     # the following pre-processing is using multi-processing but is non-batched.

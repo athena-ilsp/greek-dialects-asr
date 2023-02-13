@@ -38,7 +38,7 @@ def create_dataset_csv(
     @seed: Use a seed to be able to replicate the dataset generation
     @preprocess: If False, skip text pre-processing and load the reference text as is
     @do_lowercase: Whether to lowercase the reference text
-    @encoding: For most texts it's utf-8. For Pomak it was utf-8-sig
+    @encoding: For most texts it's utf-8.
     @lang_code: "pk" for Pomak, "en" for English etc. It is only needed for number-into-words conversion
                 during text preprocessing.
     @excluded_strings: List containing audio file substrings that will be excluded from the dataset.
@@ -147,7 +147,7 @@ def parse_arguments():
     parser.add_argument(
         "--cutoff-duration",
         type=float,
-        default=20,
+        default=25,
         help="Only include audio segments that have a total duration less than the threshold "
         "(in seconds). If you do not want that, give a really large threshold.",
     )
@@ -189,7 +189,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--encoding",
-        help="Text file encoding. Use utf-8-sig for pomak, or utf-8 for most other languages",
+        help="Text file encoding.",
         default="utf-8",
     )
     parser.add_argument(

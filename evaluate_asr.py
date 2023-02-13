@@ -243,10 +243,9 @@ if __name__ == "__main__":
         help="Use this flag if the transcript is *not* normalized and needs to be processed.",
     )
     parser.add_argument(
-        "--txt-encoding",
+        "--encoding",
         help="(It is only used when paired with --audio-path. The other option, "
-        "--dataset-name, contains normalized texts). Reference text encoding. "
-        "It is utf-8-sig for the Pomak dataset or utf-8 for most cases.",
+        "--dataset-name, contains normalized texts). Reference text encoding. ",
         default="utf-8",
     )
     parser.add_argument(
@@ -275,7 +274,7 @@ if __name__ == "__main__":
         asr_eval.evaluate_dir(
             audio_dir=args.audio_path,
             results_filename=args.results_fname,
-            text_encoding=args.txt_encoding,
+            text_encoding=args.encoding,
             lang_code=args.lang_code,
             normalize_files=args.preprocess,
         )
