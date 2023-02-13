@@ -372,7 +372,7 @@ def get_model_name(model_name, language_family):
     if not (model_name or language_family):
         sys.exit(
             "Please provide a pretrained model (--model-name) or "
-            "the language family (--language-family)"
+            "the language family (--lang-family)"
         )
 
     if language_family and not model_name:

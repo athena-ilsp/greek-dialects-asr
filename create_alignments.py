@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 import torch
 import torchaudio
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
-
+import librosa
 from fine_tune import DEFAULT_MODEL_PER_LANG_FAMILY, get_model_name
 
 
@@ -390,9 +390,9 @@ if __name__ == "__main__":
     # make sure that the output folder (where will we store the alignments) exists
     os.makedirs(args.output_dir, exist_ok=True)
 
-    if not args.transcription_folder:
+    if args.audio_folder and not args.transcription_folder:
         print(
-            f"No transcription path specified, will look for .txt files in the audio path: {args.audio_path}"
+            f"No transcription path specified, will look for .txt files in the audio folder: {args.audio_folder}"
         )
         args.transcription_folder = args.audio_folder
 
@@ -447,6 +447,7 @@ if __name__ == "__main__":
 
         # load wav file
         waveform, _ = torchaudio.load(audio_file)
+        # waveform, _ = librosa.load(audio_fname, sr=16000)
         try:
             emission = get_emissions(processor, model, device, waveform.squeeze())
         except RuntimeError as e:
