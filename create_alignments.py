@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 import torch
 import torchaudio
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
-import librosa
+
 from fine_tune import DEFAULT_MODEL_PER_LANG_FAMILY, get_model_name
 
 
@@ -104,14 +104,14 @@ def parse_arguments():
         default=False,
         help="Use this flag to save all word segments into individual .wav files",
     )
-    return parser.parse_args()
+    args, unknown = parser.parse_known_args()
+    return args
 
 
 def get_trellis(emission, tokens, blank_id=0):
     """Compares emission (prediction) to transcript tokens (ground truth)"""
     num_frame = emission.size(0)
     num_tokens = len(tokens)
-    # print([len(i) for i in tokens])
 
     # Trellis has extra dimensions for both time axis and tokens.
     # The extra dim for tokens represents <SoS> (start-of-sentence)
@@ -283,6 +283,9 @@ def merge_words(segments, word_delimiter):
 
 
 def get_emissions(processor, model, device, waveform):
+    """Get the emissions. The expected audio file is a 16kHz mono wav.
+    If you use a stereo channel, the expected input is waveform[0, :] instead of waveform[:]
+    """
     with torch.inference_mode():
         inputs = processor(
             waveform[:],
@@ -297,7 +300,9 @@ def get_emissions(processor, model, device, waveform):
             if "attention_mask" in inputs
             else None,
         ).logits
-        logits = torch.log_softmax(logits, dim=-1)
+        # The tutorial states that you should take the log softmax
+        # (logits = torch.log_softmax(logits, dim=-1)) but this
+        # produces erroneous results
     return logits[0].cpu().detach()
 
 
@@ -362,11 +367,12 @@ def get_segment(word_segment, output_folder, save_segments, sample_rate=16000):
     return (onset, offset, word_segment.label)
 
 
-def file_to_list(filename):
-    with open(filename) as f_in:
+def file_to_string(filename, word_separator=" "):
+    """Helper script to load a file into a string"""
+    with open(filename, "r", encoding="utf-8") as f_in:
         # strip lines and ignore empty ones
         clean_lines = list(filter(None, (line.rstrip() for line in f_in)))
-    return clean_lines
+    return f"{word_separator}".join(clean_lines)
 
 
 if __name__ == "__main__":
@@ -378,9 +384,9 @@ if __name__ == "__main__":
     ):
         sys.exit(
             "Please provide either a .wav file (--wav) and its reference .txt file "
-            " (--ref) or a folder (--audio-folder) containing multiple audio files "
-            "(plus --transcription-folder if the normalized transcription files are "
-            "not in the same folder as the audio files)"
+            " (--ref) or a folder (--audio-folder) containing multiple audio files, "
+            "plus a --transcription-folder if the normalized transcription files are "
+            "not in the same folder as the audio files."
         )
 
     device = torch.device(
@@ -392,7 +398,8 @@ if __name__ == "__main__":
 
     if args.audio_folder and not args.transcription_folder:
         print(
-            f"No transcription path specified, will look for .txt files in the audio folder: {args.audio_folder}"
+            "The transcription folder was not specified, will look for "
+            f".txt files in the audio folder: {args.audio_folder}"
         )
         args.transcription_folder = args.audio_folder
 
@@ -422,14 +429,18 @@ if __name__ == "__main__":
                 )
             # proceed only if there's a reference file as well
             if os.path.isfile(reference_fname):
-                # load and normalize the reference file
-                normalized_ref.append(file_to_list(reference_fname))
+                # load the normalized reference file
+                normalized_ref.append(
+                    file_to_string(
+                        reference_fname, word_separator=args.word_delimiter_reference
+                    )
+                )
                 paths.append(audio_fname)
     else:
         # otherwise just append the single example provided
         paths.append(args.wav)
-        # load and normalize the reference file
-        normalized_ref.append(file_to_list(args.ref))
+        # load the normalized reference file
+        normalized_ref.append(file_to_string(args.ref, args.word_delimiter_reference))
 
     # iterate through the audio-reference pairs and align
     for transcript, audio_file in zip(normalized_ref, paths):
@@ -465,11 +476,7 @@ if __name__ == "__main__":
             plt.autoscale()
             plt.show()
 
-        # try:
         trellis = get_trellis(emission, tokens)
-        # except Exception as e:
-        #    print(e)
-        #    continue
 
         if args.show_plots_and_info:
             # visualize the path. This should show a trace of high prob. crossing the matrix

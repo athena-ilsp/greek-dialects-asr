@@ -60,13 +60,15 @@ pip install .
 
 You should now be able to run all the following scripts.
 
+## Audio sample rate
+
+Before you start, make sure that your audio files are .wav *16kHz mono 16bit*. If you need to change the sample rate or the number of channels, use [this helper script](helper_scripts/README.md#convert-all-files-in-a-folder-to-16khz-mono)
+
 ## Create a dataset
 
 Given a path that contains the audio files and the corresponding reference files in .txt format, you can easily create a .csv dataset using the following script:
 
 `python create_dataset.py -h`
-
-Note that the audio files should be .wav *16kHz mono 16bit*. If you need to change the sample rate or the number of channels, use [this helper script](helper_scripts/README.md#convert-all-files-in-a-folder-to-16khz-mono)
 
 ```
 usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model
