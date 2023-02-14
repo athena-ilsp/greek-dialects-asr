@@ -455,6 +455,20 @@ if __name__ == "__main__":
         # convert transcript string to tokens
         with processor.as_target_processor():
             tokens = processor(transcript).input_ids
+        # make sure the model is usable (i.e., there are no unknown characters in the tokens)
+        if None in tokens:
+            tokens_transcript_tuples = zip(transcript, tokens)
+            tokens_transcript_tuples = filter(
+                lambda i: i[1] is None, tokens_transcript_tuples
+            )
+            missing_chars = sorted(set([i[0] for i in tokens_transcript_tuples]))
+
+            sys.exit(
+                f"ERROR: Cannot use this pre-trained model ({model_name}) to obtain "
+                "alignments because the following characters are missing from the pre-trained "
+                f"model: {missing_chars}. Please either i) edit your transcript, ii) fine-tune "
+                "the model, or iii) use a different model"
+            )
 
         # load wav file
         waveform, _ = torchaudio.load(audio_file)

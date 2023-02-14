@@ -14,16 +14,13 @@ conda create -y --name stt python=3.9
 conda activate stt
 ```
 
-You can install the requirements via conda:
-`conda install --force-reinstall -y -q --name stt -c conda-forge --file requirements.txt`
-
-But most likely some packages will fail to install via conda. You can install part of them or all of them using pip:
+Some packages fail to install via conda. You can install part of them or all of them using pip:
 
 `pip install -r requirements.txt`
 
 If you want to deactivate the environment run: `conda deactivate`
 
-*Note*: Depending on your CUDA version, you might need to install a different PyTorch version, otherwise you might end up with a version that only utilizes the CPU. For instance, borges has CUDA 11.4. Install via:
+*Note*: Depending on your CUDA version, you might need to install a different PyTorch version, otherwise you might end up with a version that only utilizes the CPU. For instance, for CUDA 11.4 install via:
 
 `pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu114`
 
@@ -296,32 +293,30 @@ optional arguments:
 
 You can either provide i) a single pair using the --ref (reference) file and --wav (audio) file, or ii) an --audio-folder and --transcription-folder containing multiple audio-reference pairs.
 
-For instance, `python create_alignments.py --ref examples/R_01_n5WzHj.txt --wav examples/R_01_n5WzHj.wav --lang-family slavic --no-cuda --output-dir alignments` will output an `alignments/alignments_R_01_n5WzHj.lab` file starting with the following lines:
+For instance, `python create_alignments.py --ref examples/R_274_n5WzHj.txt --wav examples/R_274_n5WzHj.wav --lang-family slavic --output-dir alignments` will output an `alignments/alignments_R_274_n5WzHj.lab` file starting with the following lines:
 
 ```csv
 onset	offset	word
-1.18	1.24	Na
-1.34	1.64	isój
-1.72	2.0	düņó
-2.64	2.84	íma
-3.06	3.36	türlǘ
-3.5	3.78	türlǘ
-3.92	4.42	hálove
-6.0	6.08	Na
-6.16	6.46	isój
+1.522	2.283	zatvóreny
+2.443	2.543	še
+2.643	2.763	so
+3.023	3.384	útre
+3.984	4.265	vrit
+4.365	5.286	mečítevene
+5.626	5.846	faf
+5.947	6.527	górnese
+6.808	7.388	pomácky
 ```
-
-As mentioned in the help message above, there is no default model. You need to provide a hugging face pre-trained model (local or remote). If you don't have a model and you don't know which one to choose, look for the language family or a related language [here](https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads) and provide the model name using the `--model-name` flag. For instance, for the Pomak language which is an oral Slavic language, the model was `classla/wav2vec2-large-slavic-parlaspeech-hr` and it was selected from [here](https://huggingface.co/classla/wav2vec2-large-slavic-parlaspeech-hr).
-
-If you cannot chose a model from the Hugging Face space, use the `--lang-family` and a generic model for that language family will be selected for you. For instance, for Pomak you can use `--lang-family slavic`. In cases where such generic model doesn't exist, we automatically use a pre-trained multilingual model ([`voidful/wav2vec2-xlsr-multilingual-56`](https://huggingface.co/voidful/wav2vec2-xlsr-multilingual-56)).
 
 If you want to change the folder in which the alignment files will be saved, provide the target folder using the `--output-dir` flag.
 
-To save the word segments for easy inspection, use the `--save-segments` flag and the individual .wav segments (e.g., for the word `isój`) will be saved in the same folder.
+As mentioned in the help message above, there is no default model. You need to provide a hugging face pre-trained model (local or remote). If you don't have a model and you don't know which one to choose, look for the language family or a related language [here](https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads) and provide the model name using the `--model-name` flag.
 
-If you need more information regarding the alignments, usually for debugging purposes, use the ` --show-plots-and-info` flag.
+If you cannot chose a model from the Hugging Face space, use the `--lang-family` and a generic model for that language family will be selected for you. For instance, for Pomak you can use `--lang-family slavic`. In cases where such generic model doesn't exist, we automatically use a pre-trained multilingual model ([`voidful/wav2vec2-xlsr-multilingual-56`](https://huggingface.co/voidful/wav2vec2-xlsr-multilingual-56)).
 
-Note that if your audio files are long, it is likely that you will get a CUDA mem error for those files and you won't get an alignment. To align these files, use the `--no-cuda` option to run the script on the CPU. If you are aligning several pairs, the script will look for files that have no alignment file in the output folder, and will only run those on the CPU.
+Note that:
+1. the pre-trained model relevance is crucial for the alignment process. For instance, if you use the multilingual model (`--model voidful/wav2vec2-xlsr-multilingual-56`) for the Pomak example file, you will receive incorrect onset and offset times. For easy inspection of the alignment quality, you can save the word segments using the `--save-segments` flag. The individual .wav segments (e.g., the word `zatvóreny`) will be saved in the same folder. If you need more information regarding the alignments, usually for debugging purposes, use the ` --show-plots-and-info` flag.
+2. if your audio files are long, it is likely that you will get a CUDA mem error for those files and you won't get an alignment. To align these files, use the `--no-cuda` option to run the script on the CPU. If you are aligning several pairs, the script will look for files that have no alignment file in the output folder, and will only run those on the CPU.
 
 ## Evaluate the ASR
 
