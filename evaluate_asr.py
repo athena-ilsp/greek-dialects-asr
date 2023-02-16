@@ -211,7 +211,7 @@ if __name__ == "__main__":
         "normalized reference text and the audio file path",
     )
     parser.add_argument(
-        "--model",
+        "--model-name",
         "-m",
         help="A hugging face pre-trained model (local or remote). If you don't know which"
         "one to choose, look for the language family or a related language here: "
@@ -260,7 +260,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     asr_eval = SpeechToTextEvaluation(
-        model_name=args.model,
+        model_name=args.model_name,
         model_checkpoint=args.checkpoint_id,
         use_cuda=not args.no_cuda,
     )

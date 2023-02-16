@@ -326,7 +326,7 @@ You can use the following script to transcribe and evaluate a wav2vec model on a
 
 ```
 usage: evaluate_asr.py [-h] [--audio-path AUDIO_PATH]
-                       [--dataset-name DATASET_NAME] [--model MODEL]
+                       [--dataset-name DATASET_NAME] [--model-name MODEL_NAME]
                        [--checkpoint-id CHECKPOINT_ID] [--no-cuda]
                        [--results-fname RESULTS_FNAME] [--preprocess]
                        [--encoding TXT_ENCODING] [--lang-code LANG_CODE]
@@ -345,7 +345,7 @@ optional arguments:
                         The file name of the .csv dataset containing the
                         normalized reference text and the audio file path
                         (default: None)
-  --model MODEL, -m MODEL
+  --model-name MODEL_NAME, -m MODEL_NAME
                         A hugging face pre-trained model (local or remote).
                         If you don't know whichone to choose, look for the
                         language family or a related language here:
