@@ -7,6 +7,7 @@ import csv
 import os
 import re
 import sys
+import warnings
 from pathlib import Path
 
 if "CUDA_VISIBLE_DEVICES" not in os.environ:
@@ -68,8 +69,9 @@ def sorted_alphanumerically(lst):
     return sorted(lst, key=alphanum_key)
 
 
-def file_to_list(filename):
-    with open(filename) as f_in:
+def file_to_list(filename, encoding="utf-8"):
+    """Helper script to load a file into a list"""
+    with open(filename, "r", encoding=encoding) as f_in:
         # strip lines and ignore empty ones
         return list(filter(None, (line.rstrip() for line in f_in)))
 
@@ -162,7 +164,7 @@ class SpeechToTextEvaluation:
                     )
                 else:
                     transcript = file_to_list(reference_fname)
-                references.append(transcript)
+                references.append(" ".join(transcript))
             else:
                 print(
                     f"Missing reference file ({reference_fname}). Will exclude audio file "
@@ -193,7 +195,8 @@ class SpeechToTextEvaluation:
         )
 
 
-if __name__ == "__main__":
+def parse_arguments():
+    """Parse CLI arguments"""
     parser = argparse.ArgumentParser(
         description="Script to evaluate audio files using a transformer model",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -256,8 +259,12 @@ if __name__ == "__main__":
         "text normalization step. For more details see "
         "https://gitlab.com/ilsp-spmd-all/speech/asr-text-preprocessing ",
     )
+    args, unknown = parser.parse_known_args()
+    return args
 
-    args = parser.parse_args()
+
+if __name__ == "__main__":
+    args = parse_arguments()
 
     asr_eval = SpeechToTextEvaluation(
         model_name=args.model_name,
@@ -269,6 +276,11 @@ if __name__ == "__main__":
             "You need to either provide a dataset (--dataset-name) or a path to a "
             "directory containing .wav and .txt reference files (--audio-path"
         )
+    if args.preprocess and not args.lang_code:
+        warnings.warn(
+            message="You have not provided a language code; the numbers will not be pre-processed."
+        )
+
     if args.audio_path:
         asr_eval.evaluate_dir(
             audio_dir=args.audio_path,
