@@ -1,5 +1,5 @@
 """
-Script to evaluate audio files using a transformer model
+Script to evaluate audio files using a wav2vec2 model
 """
 
 import argparse
@@ -7,21 +7,19 @@ import csv
 import os
 import re
 import sys
+import warnings
 from pathlib import Path
 
 if "CUDA_VISIBLE_DEVICES" not in os.environ:
     # it's important that this is set BEFORE pytorch/transformers are imported
-
-    print("Setting CUDA device to 0")
     os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 
 import librosa
 import torch
+from asr_text_normalizer.normalizer import cfg, normalize_txt
 from datasets import load_dataset
 from jiwer import cer, wer
 from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
-
-from text_normalizer import normalize_txt
 
 
 def show_percentage(error_rate, dec_point=2):
@@ -71,6 +69,13 @@ def sorted_alphanumerically(lst):
     return sorted(lst, key=alphanum_key)
 
 
+def file_to_list(filename, encoding="utf-8"):
+    """Helper script to load a file into a list"""
+    with open(filename, "r", encoding=encoding) as f_in:
+        # strip lines and ignore empty ones
+        return list(filter(None, (line.rstrip() for line in f_in)))
+
+
 class SpeechToTextEvaluation:
     """
     Class that loads a huggingface model, transcribes all files
@@ -83,6 +88,7 @@ class SpeechToTextEvaluation:
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() and use_cuda else "cpu"
         )
+        print(f"Running script on {self.device}")
         local_model_name = model_name
         if os.path.isdir(local_model_name):
             suffix = [
@@ -104,7 +110,9 @@ class SpeechToTextEvaluation:
     def transcribe(self, speech_array):
         """transcribe an audio array"""
         inputs = self.processor(
-            [speech_array], sampling_rate=16_000, return_tensors="pt",  # padding=True
+            [speech_array],
+            sampling_rate=16_000,
+            return_tensors="pt",  # padding=True
         ).to(self.device)
         with torch.no_grad():
             logits = self.model(
@@ -117,7 +125,9 @@ class SpeechToTextEvaluation:
         predicted_ids = torch.argmax(logits, dim=-1)
         return self.processor.batch_decode(predicted_ids)
 
-    def evaluate_dir(self, audio_dir, results_filename, text_encoding, lang_code):
+    def evaluate_dir(
+        self, audio_dir, results_filename, text_encoding, lang_code, normalize_files
+    ):
         """
         Collect all fnames from a dir (assuming that .mp3 and .wav are the only allowed file types)
         Transcribe them and compute the WER/CER metrics
@@ -127,23 +137,34 @@ class SpeechToTextEvaluation:
         references = []
         transcriptions = []
         audio_files = []
+        if normalize_files:
+            normalizer_config = cfg.NormalizeConfig(
+                lang=lang_code,
+                replace_characters=False,
+                do_lowercase=True,
+                remove_accents=False,
+                lexicalize_dates_and_numbers=True,
+                remove_punctuation=True,
+            )
         for audio_fname in audio_paths:
             reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
             if os.path.isfile(reference_fname):
                 audio_files.append(audio_fname)
                 speech_array, _ = librosa.load(audio_fname, sr=16000)
                 transcriptions += self.transcribe(speech_array)
-
-                # normalize the reference file. The lang code is important only
-                # if you want to convert numbers into words
-                references.append(
-                    normalize_txt(
-                        reference_fname,
-                        do_lowercase=True,
+                if normalize_files:
+                    # normalize the reference file. The lang code is important only
+                    # if you want to convert numbers into words
+                    transcript = normalize_txt(
+                        txt_path=reference_fname,
                         encoding=text_encoding,
-                        lang_code=lang_code,
+                        config=normalizer_config,
+                        nj=1,
+                        out_file=None,
                     )
-                )
+                else:
+                    transcript = file_to_list(reference_fname)
+                references.append(" ".join(transcript))
             else:
                 print(
                     f"Missing reference file ({reference_fname}). Will exclude audio file "
@@ -174,7 +195,8 @@ class SpeechToTextEvaluation:
         )
 
 
-if __name__ == "__main__":
+def parse_arguments():
+    """Parse CLI arguments"""
     parser = argparse.ArgumentParser(
         description="Script to evaluate audio files using a transformer model",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -192,15 +214,16 @@ if __name__ == "__main__":
         "normalized reference text and the audio file path",
     )
     parser.add_argument(
-        "--model",
+        "--model-name",
         "-m",
-        help="Name of the transformer model",
-        default="classla/wav2vec2-large-slavic-parlaspeech-hr",
+        help="A hugging face pre-trained model (local or remote). If you don't know which"
+        "one to choose, look for the language family or a related language here: "
+        "https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads",
     )
     parser.add_argument(
         "--checkpoint-id",
-        help="In case there are several model checkpoints, you can specify which one to use. "
-        "If left empty, the latest checkpoint will be used.",
+        help="In case you use a local model and there are several model checkpoints, "
+        "you can specify which one to use. If left empty, the latest checkpoint will be used.",
         default=None,
     )
     parser.add_argument(
@@ -215,33 +238,36 @@ if __name__ == "__main__":
         default="results.csv",
     )
     parser.add_argument(
-        "--txt-encoding",
+        "--preprocess",
+        dest="preprocess",
+        action="store_true",
+        default=False,
+        help="Use this flag if the transcript is *not* normalized and needs to be processed.",
+    )
+    parser.add_argument(
+        "--encoding",
         help="(It is only used when paired with --audio-path. The other option, "
-        "--dataset-name, contains normalized texts). Reference text encoding. "
-        "It is utf-8-sig for the Pomak dataset or utf-8 for most cases.",
+        "--dataset-name, contains normalized texts). Reference text encoding. ",
         default="utf-8",
     )
     parser.add_argument(
         "--lang-code",
-        help="(It is only used when paired with --audio-path. The other option, "
-        "--dataset-name, contains normalized texts)."
+        help="(It is only used when paired with --audio-path and --preprocess. "
+        "The other option, --dataset-name, contains normalized texts)."
         "The (two-letter) language code (e.g., 'pk' for Pomak) is only important for "
         "num2words, i.e., for the conversion of numbers into words, which is a language-specific "
         "text normalization step. For more details see "
         "https://gitlab.com/ilsp-spmd-all/speech/asr-text-preprocessing ",
     )
+    args, unknown = parser.parse_known_args()
+    return args
 
-    # alternative models:
-    # 1. classla/wav2vec2-large-slavic-parlaspeech-hr: lowest CER
-    # 2. classla/wav2vec2-large-slavic-parlaspeech-hr-lm: huge CER + WER on sample data
-    # These do not use attention mask: (see transcribe(), if 'attention_mask' in inputs)
-    # Not worth considering, they perform worse than #1 and wav2vec2-xls-r-300m-west-slavic-cv8
-    # 3. facebook/wav2vec2-base-10k-voxpopuli-ft-sk
-    # 4. facebook/wav2vec2-base-960h: generic wav2vec model (terrible for pomak)
-    args = parser.parse_args()
+
+if __name__ == "__main__":
+    args = parse_arguments()
 
     asr_eval = SpeechToTextEvaluation(
-        model_name=args.model,
+        model_name=args.model_name,
         model_checkpoint=args.checkpoint_id,
         use_cuda=not args.no_cuda,
     )
@@ -250,12 +276,18 @@ if __name__ == "__main__":
             "You need to either provide a dataset (--dataset-name) or a path to a "
             "directory containing .wav and .txt reference files (--audio-path"
         )
+    if args.preprocess and not args.lang_code:
+        warnings.warn(
+            message="You have not provided a language code; the numbers will not be pre-processed."
+        )
+
     if args.audio_path:
         asr_eval.evaluate_dir(
             audio_dir=args.audio_path,
             results_filename=args.results_fname,
-            text_encoding=args.txt_encoding,
+            text_encoding=args.encoding,
             lang_code=args.lang_code,
+            normalize_files=args.preprocess,
         )
     elif args.dataset_name:
         asr_eval.evaluate_dataset(

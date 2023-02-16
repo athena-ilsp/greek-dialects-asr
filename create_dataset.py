@@ -6,8 +6,7 @@ from pathlib import Path
 
 import librosa
 import pandas as pd
-
-from text_normalizer import normalize_txt
+from asr_text_normalizer.normalizer import cfg, normalize_txt
 
 
 def create_dataset_csv(
@@ -39,11 +38,21 @@ def create_dataset_csv(
     @seed: Use a seed to be able to replicate the dataset generation
     @preprocess: If False, skip text pre-processing and load the reference text as is
     @do_lowercase: Whether to lowercase the reference text
-    @encoding: For most texts it's utf-8. For Pomak it was utf-8-sig
+    @encoding: For most texts it's utf-8.
     @lang_code: "pk" for Pomak, "en" for English etc. It is only needed for number-into-words conversion
                 during text preprocessing.
     @excluded_strings: List containing audio file substrings that will be excluded from the dataset.
-                       This is useful, for instance, if you want to exclude a speaker or a specific file ."""
+                       This is useful, for instance, if you want to exclude a speaker or a specific file .
+    """
+    if preprocess:
+        normalizer_config = cfg.NormalizeConfig(
+            lang=lang_code,
+            replace_characters=False,
+            do_lowercase=do_lowercase,
+            remove_accents=False,
+            lexicalize_dates_and_numbers=True,
+            remove_punctuation=True,
+        )
     audio_paths = Path(corpus_path).rglob("*.[wm][ap][v3]")  # wav or mp3
     normalized_ref = []
     paths = []
@@ -69,10 +78,13 @@ def create_dataset_csv(
             else:
                 normalized_text = normalize_txt(
                     txt_path=reference_fname,
-                    do_lowercase=do_lowercase,
                     encoding=encoding,
-                    lang_code=lang_code,
+                    config=normalizer_config,
+                    nj=1,
+                    out_file=None,
                 )
+                # the output is a list, convert to a string
+                normalized_text = " ".join(normalized_text)
 
             if normalized_text:
                 # make sure that the normalized text contains words
@@ -136,7 +148,7 @@ def parse_arguments():
     parser.add_argument(
         "--cutoff-duration",
         type=float,
-        default=20,
+        default=25,
         help="Only include audio segments that have a total duration less than the threshold "
         "(in seconds). If you do not want that, give a really large threshold.",
     )
@@ -178,7 +190,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--encoding",
-        help="Text file encoding. Use utf-8-sig for pomak, or utf-8 for most other languages",
+        help="Text file encoding.",
         default="utf-8",
     )
     parser.add_argument(
@@ -187,12 +199,11 @@ def parse_arguments():
         default="pk",
     )
     parser.add_argument(
-        "--no-preprocessing",
+        "--preprocess",
         dest="preprocess",
-        action="store_false",
-        default=True,
-        help="Use this flag if the transcript is already preprocessed. The destination value is "
-        "'preprocess' which, by default, is set to True.",
+        action="store_true",
+        default=False,
+        help="Use this flag if the transcript is *not* normalized and needs to be processed.",
     )
     parser.add_argument(
         "--no-lowercasing",
