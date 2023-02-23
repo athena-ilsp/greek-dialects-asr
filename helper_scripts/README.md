@@ -2,9 +2,9 @@
 
 ## Convert all files in a folder to 16kHz mono
 
-Copy the `convert_to_16kHz.sh` file inside the folder that contains .wav audio files and run the script: 
+To convert the sample rate of all .wav files in a folder, run the following script with the input folder (e.g., `audio_dir`) as the only argument:
 
-`bash convert_to_16kHz.sh`
+`bash convert_to_16kHz.sh audio_dir/`
 
 It will automatically check if an audio file's sample rate is 16kHz, and if not, it will convert it.
 
