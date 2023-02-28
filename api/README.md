@@ -8,6 +8,8 @@ To run the container, you need to use the built image and mount the pretrained w
 
 `docker run --rm --name pomak-api-test -v $PWD/wav2vec2-pomak-model:/code/wav2vec2-model -p 18048:18048 pomak-api`
 
+`-p` specifies the port. If you want to use a different port for your service, forward a different port number. For instance, for port 1886, run: `-p 1886:18048`.
+
 To run the docker container in the background, use the `--detach` flag:
 
 `docker run --detach --rm --name pomak-api-test -v $PWD/wav2vec2-pomak-model:/code/wav2vec2-model -p 18048:18048 pomak-api`
