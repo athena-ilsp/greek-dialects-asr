@@ -1,0 +1,26 @@
+version: '3'
+
+volumes:
+  s2t_model:
+    driver: local
+    driver_opts:
+      type: 'none'
+      o: 'bind'
+      device: '/home/pallas/Services/Philotis/speech_to_text/api/wav2vec2-pomak-model/'
+networks:
+  deploy_network:
+    name: deploy_network
+
+services:
+  pomak-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports: 
+      - 18048:18048
+    networks:
+      - deploy_network
+    container_name: pomak-api
+    volumes:
+      - s2t_model:/code/wav2vec2-model
+    restart: always
