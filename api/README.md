@@ -14,6 +14,41 @@ To run the docker container in the background, use the `--detach` flag:
 
 `docker run --detach --rm --name pomak-api-test -v $PWD/wav2vec2-pomak-model:/code/wav2vec2-model -p 18048:18048 pomak-api`
 
+
+## Composer alternative
+
+### .env variant
+
+Create a `/path/to/api/.env` file
+
+'''
+
+Path2API=/path/to/api
+OpenSesame=portNumber>, eg.10101
+YouNameIt="replace it with a container name"
+
+'''
+
+Execute:
+
+`docker-compose --env-file  /path/to/api/.env -f /path/to/api/always_up.yml up -d --force-recreate --build` 
+
+
+### one-liner variant
+
+`docker-compose --env-file  $(TMP=$(mktemp) && (echo "Path2API=/path/to/api";echo "OpenSesame=18048";echo "YouNameIt=\"this_bucket\"")>$TMP && echo $TMP ) -f /path/to/api/always_up.yml up -d --force-recreate --build` 
+
+or in case already at /path/to/api 
+
+`docker-compose --env-file  $(TMP=$(mktemp) && (echo "Path2API="$PWD;echo "OpenSesame=18048";echo "YouNameIt=\"this_bucket\"")>$TMP && echo $TMP ) -f always_up.yml up -d --force-recreate --build` 
+
+or PathInVar=/path/to/api
+
+`docker-compose --env-file  $(TMP=$(mktemp) && (echo "Path2API="$PathInVar;echo "OpenSesame=18048";echo "YouNameIt=\"this_bucket\"")>$TMP && echo $TMP ) -f $PathInVar/always_up.yml up -d --force-recreate --build` 
+
+
+
+
 # How to use the API
 
 If you have started the docker, you can either use the UI on the root endpoint, or call directly the `transcribe` endpoint. For instance, if you have set the docker on `chomsky.ilsp.gr:18048`, you can transcribe a `test.wav` file using curl:
