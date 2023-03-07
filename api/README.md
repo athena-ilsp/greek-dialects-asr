@@ -21,11 +21,12 @@ To run the docker container in the background, use the `--detach` flag:
 
 Create a `/path/to/api/.env` file
 
-'''
+```
 Path2API=/path/to/api
+# give the port number you want to expose
 port_number=10101
 container_name="test-container-name"
-'''
+```
 
 Execute:
 
