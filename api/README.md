@@ -23,7 +23,6 @@ Create a `/path/to/api/.env` file
 
 '''
 Path2API=/path/to/api
-# give a port number, for instance 10101
 port_number=10101
 container_name="test-container-name"
 '''
