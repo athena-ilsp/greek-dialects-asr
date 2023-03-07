@@ -265,9 +265,11 @@ optional arguments:
                         Convert dates and numbers to lexical representations (default: True)
 ```
 
-For instance, to preprocess the Pomak files:
+For instance, to normalize the Pomak files in place:
 
-`python helper_scripts/normalize_transcription_dir.py --txt /data/filotis/studio_xanthis_16kHz/ref/ --lang pk --nj 40 --lowercase --remove-punctuation --lexicalize`
+`python helper_scripts/normalize_transcription_dir.py --txt studio_xanthis_16kHz/ref/ --lang pk --nj 40`
+
+If you want to save them in a different folder, use the `--out-file` option.
 
 When you have normalized files, you can obtain the alignments:
 

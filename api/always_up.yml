@@ -11,10 +11,10 @@ services:
       context: .
       dockerfile: Dockerfile
     ports: 
-      - ${OpenSesame}:18048
+      - ${port_number}:18048
     networks:
       - deploy_network
-    container_name: ${YouNameIt}
+    container_name: ${container_name}
     volumes:
       - ${Path2API}/wav2vec2-pomak-model/:/code/wav2vec2-model
     restart: always
