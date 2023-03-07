@@ -1,4 +1,4 @@
-# How to run the dockerized Speech-to-Text API 
+# How to run the dockerized Speech-to-Text API
 
 First, you need to build a Docker image. For better handling, give it a name, for instance `pomak-api`. To build the image, run:
 
@@ -22,31 +22,27 @@ To run the docker container in the background, use the `--detach` flag:
 Create a `/path/to/api/.env` file
 
 '''
-
 Path2API=/path/to/api
-OpenSesame=portNumber>, eg.10101
-YouNameIt="replace it with a container name"
-
+# give a port number, for instance 10101
+port_number=10101
+container_name="test-container-name"
 '''
 
 Execute:
 
-`docker-compose --env-file  /path/to/api/.env -f /path/to/api/always_up.yml up -d --force-recreate --build` 
-
+`docker-compose --env-file  /path/to/api/.env -f /path/to/api/always_up.yml up -d --force-recreate --build`
 
 ### one-liner variant
 
-`docker-compose --env-file  $(TMP=$(mktemp) && (echo "Path2API=/path/to/api";echo "OpenSesame=18048";echo "YouNameIt=\"this_bucket\"")>$TMP && echo $TMP ) -f /path/to/api/always_up.yml up -d --force-recreate --build` 
+`docker-compose --env-file  $(TMP=$(mktemp) && (echo "Path2API=/path/to/api";echo "port_number=18048";echo "container_name=\"this_bucket\"")>$TMP && echo $TMP ) -f /path/to/api/always_up.yml up -d --force-recreate --build`
 
 or in case already at /path/to/api 
 
-`docker-compose --env-file  $(TMP=$(mktemp) && (echo "Path2API="$PWD;echo "OpenSesame=18048";echo "YouNameIt=\"this_bucket\"")>$TMP && echo $TMP ) -f always_up.yml up -d --force-recreate --build` 
+`docker-compose --env-file  $(TMP=$(mktemp) && (echo "Path2API="$PWD;echo "port_number=18048";echo "container_name=\"this_bucket\"")>$TMP && echo $TMP ) -f always_up.yml up -d --force-recreate --build`
 
 or PathInVar=/path/to/api
 
-`docker-compose --env-file  $(TMP=$(mktemp) && (echo "Path2API="$PathInVar;echo "OpenSesame=18048";echo "YouNameIt=\"this_bucket\"")>$TMP && echo $TMP ) -f $PathInVar/always_up.yml up -d --force-recreate --build` 
-
-
+`docker-compose --env-file  $(TMP=$(mktemp) && (echo "Path2API="$PathInVar;echo "port_number=18048";echo "container_name=\"this_bucket\"")>$TMP && echo $TMP ) -f $PathInVar/always_up.yml up -d --force-recreate --build`
 
 
 # How to use the API
@@ -57,13 +53,14 @@ If you have started the docker, you can either use the UI on the root endpoint, 
 
 You can also transcribe other file types, such as .mp3 and .mp4; the file will be automatically converted into a .wav
 
+
 # ASR inference
 
 To decode a single .wav file, use the following script (from within the `api` folder, otherwise prepend it to the path):
 
 ```
-usage: speech_to_text.py [-h] [--model-name MODEL_NAME] [--no-cuda] [--sample-rate SAMPLE_RATE]
-                         [--wav WAV] [--include-time-offsets]
+usage: speech_to_text.py [-h] [--model-name MODEL_NAME] [--sample-rate SAMPLE_RATE] [--wav WAV]
+                         [--include-time-offsets] [--load-whole-file] [--no-cuda]
 
 Generate a text output from a .wav file
 
@@ -74,12 +71,14 @@ optional arguments:
                         the language family or a related language [here](https://huggingface.co/models?pipeline_tag=automatic-
                         speech-recognition&sort=downloads). The default is a multilingual model trained on 56 languages.
                         (default: voidful/wav2vec2-xlsr-multilingual-56)
-  --no-cuda             Use this flag to run on CPUs only, even if a GPU is available (default:
-                        False)
   --sample-rate SAMPLE_RATE, -sr SAMPLE_RATE
                         The wav audio file sample rate (default: 16000)
   --wav WAV             the audio file that will be aligned (default: None)
   --include-time-offsets
-                        Use this flag to obtain the time offset of each audio file. (default:
-                        False)
+                        Use this flag to obtain the time offset of each audio file. (default: False)
+  --load-whole-file     Use this flag to load the whole wav file at once instad of chunking it. It
+                        provides higher accuracy but it requires lots of memory (>10GB) to function. For
+                        large files or Docker containers you will need to increase the memory and
+                        possibly use the --no-cuda flag, depending on the file size. (default: False)
+  --no-cuda             Use this flag to run on CPUs only, even if a GPU is available (default: False)
 ```

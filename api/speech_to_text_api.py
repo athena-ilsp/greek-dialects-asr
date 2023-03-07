@@ -9,6 +9,7 @@ from fastapi import FastAPI, Form, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydub import AudioSegment
+
 from speech_to_text import SpeechToText
 
 app = FastAPI()
@@ -17,7 +18,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 MODEL_NAME = "wav2vec2-model"
 
-asr_service = SpeechToText(model_name=MODEL_NAME, use_cuda=False)
+asr_service = SpeechToText(model_name=MODEL_NAME, use_cuda=True)
 
 
 @app.post("/transcribe/")

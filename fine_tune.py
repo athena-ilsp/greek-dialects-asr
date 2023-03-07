@@ -56,6 +56,7 @@ class Wav2VecFineTuner:
         output_model_name,
         no_cuda,
         epochs,
+        learning_rate,
     ):
         tokenizer = Wav2Vec2CTCTokenizer(
             vocab_json_file,
@@ -94,42 +95,56 @@ class Wav2VecFineTuner:
             # empty cache memory, I've encountered GPU mem issues due to fragmentation
             torch.cuda.empty_cache()
 
-        # normpath returns only the model name (which is the local path) out of the full name, e.g.,
-        # "wav2vec2-large-slavic-parlaspeech-hr" instead of
-        # "classla/wav2vec2-large-slavic-parlaspeech-hr"
-        local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
-        # now check whether the model exists; download it if not
-        check_model_exists_locally(pretrained_model, local_pretrained)
+        if args.keep_lm:
+            # load the model as is, the LM won't be affected
+            self.model = Wav2Vec2ForCTC.from_pretrained(
+                pretrained_model,
+                attention_dropout=0.1,
+                hidden_dropout=0.1,
+                feat_proj_dropout=0.0,
+                mask_time_prob=0.05,
+                layerdrop=0.1,
+                ctc_loss_reduction="mean",
+                ctc_zero_infinity=True,
+                pad_token_id=self.processor.tokenizer.pad_token_id,
+            ).to(self.device)
+        else:
+            # normpath returns only the model name (which is the local path) out of the full name, e.g.,
+            # "wav2vec2-large-slavic-parlaspeech-hr" instead of
+            # "classla/wav2vec2-large-slavic-parlaspeech-hr"
+            local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
+            # now check whether the model exists; download it if not
+            check_model_exists_locally(pretrained_model, local_pretrained)
 
-        state_dict = torch.load(
-            f"{local_pretrained}/pytorch_model.bin", map_location="cpu"
-        )
-        # the vocab size doesn't (always) match the original model;
-        # remove the old LM head manually to initialise a new one
-        # otherwise you'll get a size mismatch for lm_head.bias for the new vocabulary size
-        if "lm_head.weight" in state_dict:
-            state_dict.pop("lm_head.weight")
-        if "lm_head.bias" in state_dict:
-            state_dict.pop("lm_head.bias")
+            state_dict = torch.load(
+                f"{local_pretrained}/pytorch_model.bin", map_location="cpu"
+            )
+            # the vocab size doesn't (always) match the original model;
+            # remove the old LM head manually to initialise a new one
+            # otherwise you'll get a size mismatch for lm_head.bias for the new vocabulary size
+            if "lm_head.weight" in state_dict:
+                state_dict.pop("lm_head.weight")
+            if "lm_head.bias" in state_dict:
+                state_dict.pop("lm_head.bias")
 
-        # We might need to adapt some hyperparams, esp. dropout values. Current values
-        # (dropout rate, layer dropout, learning rate) are based on https://arxiv.org/abs/1904.08779
-        # pad_token_id: the model's and CTC's blank token.
-        # To save GPU mem, enable PyTorch's gradient checkpointing and set loss reduction to "mean"
-        self.model = Wav2Vec2ForCTC.from_pretrained(
-            local_pretrained,
-            attention_dropout=0.1,
-            hidden_dropout=0.1,
-            feat_proj_dropout=0.0,
-            mask_time_prob=0.05,
-            layerdrop=0.1,
-            ctc_loss_reduction="mean",
-            ctc_zero_infinity=True,
-            pad_token_id=self.processor.tokenizer.pad_token_id,
-            state_dict=state_dict,  # added due to different vocab size
-            vocab_size=len(self.processor.tokenizer),
-        ).to(self.device)
-        del state_dict  # no longer needed
+            # We might need to adapt some hyperparams, esp. dropout values. Current values
+            # (dropout rate, layer dropout, learning rate) are based on https://arxiv.org/abs/1904.08779
+            # pad_token_id: the model's and CTC's blank token.
+            # To save GPU mem, enable PyTorch's gradient checkpointing and set loss reduction to "mean"
+            self.model = Wav2Vec2ForCTC.from_pretrained(
+                local_pretrained,
+                attention_dropout=0.1,
+                hidden_dropout=0.1,
+                feat_proj_dropout=0.0,
+                mask_time_prob=0.05,
+                layerdrop=0.1,
+                ctc_loss_reduction="mean",
+                ctc_zero_infinity=True,
+                pad_token_id=self.processor.tokenizer.pad_token_id,
+                state_dict=state_dict,  # added due to different vocab size
+                vocab_size=len(self.processor.tokenizer),
+            ).to(self.device)
+            del state_dict  # no longer needed
 
         self.model.freeze_feature_encoder()
         self.model.gradient_checkpointing_enable()
@@ -141,13 +156,12 @@ class Wav2VecFineTuner:
             per_device_train_batch_size=8,
             per_device_eval_batch_size=8,
             gradient_accumulation_steps=2,
-            gradient_checkpointing=True,  # to save GPU mem
             eval_accumulation_steps=4,
             # num epochs: found via load_best_model_at_end, I initially let it run for 100 epochs
             num_train_epochs=epochs,
             fp16=False,  # set to False to save mem. Can only use with CUDA
             logging_steps=200,
-            learning_rate=1e-3,  # was: 3e-4,
+            learning_rate=learning_rate,  # suggested: 1e-3, 3e-4,
             warmup_steps=500,
             save_total_limit=2,  # Only last 2 models are saved. Older ones are deleted.
             no_cuda=no_cuda,  # added
@@ -266,6 +280,20 @@ def parse_arguments():
         help="Number of training epochs",
         default=35,
         type=int,
+    )
+    parser.add_argument(
+        "--learning-rate",
+        "--lrate",
+        help="Training learning rate",
+        default=3e-4,
+        type=float,
+    )
+    parser.add_argument(
+        "--keep-lm",
+        help="Use this option to keep the pretrained models' Language Model. This only "
+        "works if the vocabulary of the target language matches the one of the pretrained model",
+        default=False,
+        action="store_true",
     )
     return parser.parse_args()
 
@@ -428,6 +456,7 @@ if __name__ == "__main__":
         output_model_name=args.output_model,
         no_cuda=args.no_cuda,
         epochs=args.epochs,
+        learning_rate=args.learning_rate,
     )
 
     # the following pre-processing is using multi-processing but is non-batched.
