@@ -8,6 +8,10 @@ To convert the sample rate of all .wav files in a folder, run the following scri
 
 It will automatically check if an audio file's sample rate is 16kHz, and if not, it will convert it.
 
+## Convert all .doc/.docx files to .txt
+
+`python convert_docx_to_text.py --corpus-path path/to/transcripts`
+
 ## Get audio file durations
 
 To get all audio file durations, use the `get_file_durations.sh` script. You can provide a specific folder as a first argument, otherwise the script will look for .wav files in the current folder. Last, the script outputs the durations on the screen; if you want them in a file isntead, redirect the output. E.g.:

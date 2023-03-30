@@ -8,6 +8,7 @@ To be able to fine-tune your own model, make sure you [install all requirements]
 
 1. [Re-sample your audio files](#audio-sample-rate) to .wav 16kHz 16-bit mono (if needed)
 2. [Normalize your transcription files](#normalize-transcription-files) (if needed)
+   Furthermore, if your transcriptions are in .docx format, use [this helper script](helper_scripts/convert_docx_to_text.py) to convert them to .txt
 
 If your audio files are longer than 30" each, you need to obtain the speech-text alignments (i.e., onset and offset times for each word) to be able to segment the audio files into shorter ones. 
 
