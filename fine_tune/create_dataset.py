@@ -53,7 +53,7 @@ def create_dataset_csv(
             lexicalize_dates_and_numbers=True,
             remove_punctuation=True,
         )
-    audio_paths = Path(corpus_path).rglob("*.[wm][ap][v3]")  # wav or mp3
+    audio_paths = Path(corpus_path).rglob("*.[wWm][aAp][vV3]")  # wav, WAV, or mp3
     normalized_ref = []
     paths = []
     for audio_fname in audio_paths:
