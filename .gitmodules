@@ -1,4 +1,4 @@
 [submodule "asr-text-preprocessing"]
 	path = asr-text-preprocessing
-	url = git@gitlab.com:ilsp-spmd-all/speech/asr-text-preprocessing.git
+	url = git@gitlab.com:ilsp-spmd-all/filotis/asr-text-preprocessing.git
 
