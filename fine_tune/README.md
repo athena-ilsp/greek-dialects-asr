@@ -8,7 +8,7 @@ First, you need to build a Docker image. For better handling, give it a name, fo
 
 If you want to give more arguments instead of using the default ones, provide more `--build-arg`:
 
-`docker build -t xlsr-training --build-arg pretrained_model=voidful/wav2vec2-xlsr-multilingual-56 --build-arg epochs=10 --build-arg CUDA_VISIBLE_DEVICES=1 .`
+`docker build -t xlsr-training --build-arg pretrained_model=voidful/wav2vec2-xlsr-multilingual-56 --build-arg epochs=10 .`
 
 ### Available arguments
 
@@ -41,14 +41,18 @@ To run the container, you need to use the built image and:
 
 - mount the output model folder and the audio and reference folders using the `-v` flag. Note that you need to give an absolute path. For instance, if your files are in the current directory under the folder `corpus`, run:
 
-`docker run --rm --name pomak-training -v $PWD/corpus:/fine_tune/corpus -v $PWD/output_model:/fine_tune/output_model xlsr-training`
+`docker run --rm --detach --gpus '"device=0"' --name custom-training -v $PWD/corpus:/fine_tune/corpus -v $PWD/output_model:/fine_tune/output_model xlsr-training`
 
-**Make sure to provide short audio files (< 30" each) together with their reference .txt files.**
+**1. Make sure to provide short audio files (< 30" each) together with their reference .txt files.**
+**2. To change the visible CUDA device, edit the --gpus flag, e.g.: --gpus '"device=1"'.**
+**3. Change the container name using the --name flag.**
 
-If you get errors and you want to use the container interactively:
+To run the docker container in the foreground, remove the `--detach` flag.
 
-`docker run -it --name pomak-training -v $PWD/corpus:/fine_tune/corpus -v $PWD/output_model:/fine_tune/output_model xlsr-training /bin/bash`
+If you get errors and you want to use an existing container interactively, use the container name (e.g., `custom-training`):
 
-To run the docker container in the background, use the `--detach` flag:
+`docker exec -it custom-training /bin/bash`
 
-`docker run --detach --rm --name pomak-training -v $PWD/corpus:/fine_tune/corpus xlsr-training`
+Or you can start it in an interactive manner:
+
+`docker run -it --gpus '"device=0"' --name custom-training -v $PWD/corpus:/fine_tune/corpus -v $PWD/output_model:/fine_tune/output_model xlsr-training /bin/bash`

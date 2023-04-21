@@ -1,5 +1,4 @@
-#FROM nvidia/cuda:11.4.0-base-ubuntu20.04
-FROM nvidia/cuda:11.5.1-base-ubuntu20.04
+FROM nvidia/cuda:11.4.0-base-ubuntu20.04
 
 # Set environment variable for CUDA_HOME
 ENV CUDA_HOME /usr/local/cuda
@@ -40,6 +39,8 @@ COPY requirements.txt ./
 
 # install the requirements
 RUN pip3.9 install -r requirements.txt
+# Install PyTorch with CUDA 11.4 support
+RUN pip3.9 install torch torchvision torchaudio -f https://download.pytorch.org/whl/cu114/torch_stable.html
 
 # Install the text preprocessing submodule
 RUN git clone https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing.git
@@ -52,10 +53,6 @@ RUN pip3.9 install --upgrade requests
 # Set environment variables for CUDA
 ENV LD_LIBRARY_PATH ${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
 ENV PATH="/usr/local/cuda/bin:${PATH}"
-
-# Set CUDA device as the default device
-ARG CUDA_VISIBLE_DEVICES=0
-ENV CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES
 
 WORKDIR /fine_tune
 
