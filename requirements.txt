@@ -11,5 +11,6 @@ gitpython==3.1.29
 praatio==6.0.0
 pympi-ling==1.70.2
 ffmpeg==1.4
+git+https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing.git
 isort
 black

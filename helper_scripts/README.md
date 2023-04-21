@@ -12,6 +12,69 @@ It will automatically check if an audio file's sample rate is 16kHz, and if not,
 
 `python convert_docx_to_text.py --corpus-path path/to/transcripts`
 
+# Segment audio/reference files based on .TextGrid and .eaf
+
+`python segment_audio_reference_based_on_textgrid_and_elan.py -h`
+
+```
+usage: Script that splits an audio file into smaller segments based on a .TextGrid/.eaf file
+       [-h] --corpus-path CORPUS_PATH [--tier-name-starts-with TIER_NAME_STARTS_WITH]
+       [--silence-labels SILENCE_LABELS] [--praat-files-only] [--elan-files-only] [--output-path OUTPUT_PATH]
+
+optional arguments:
+  -h, --help            show this help message and exit
+  --corpus-path CORPUS_PATH
+                        A path to the corpus containing .TextGrid or .eaf files (default: None)
+  --tier-name-starts-with TIER_NAME_STARTS_WITH
+                        If you want to use only a specific tier name, provide the string with which it starts
+                        (optional) (default: None)
+  --silence-labels SILENCE_LABELS
+                        Optional label that marks a silence in a segment (default: None)
+  --praat-files-only    Use this flag if you want to process .TextGrid files only (default: False)
+  --elan-files-only     Use this flag if you want to process .eaf files only (default: False)
+  --output-path OUTPUT_PATH
+                        The folder in which the results will be stored (default: .)
+```
+
+## Normalize transcription files
+
+`python normalize_transcription_dir.py -h`
+
+```
+usage: normalize_transcription_dir.py [-h] --txt-path TXT_PATH [--out-file OUT_FILE] [--encoding ENCODING] [--lang LANG]
+                                      [--nj NJ] [--lowercase] [--remove-accents] [--remove-punctuation]
+                                      [--lexicalize-dates-and-numbers]
+
+Script to preprocess a text for ASR training and testing
+
+optional arguments:
+  -h, --help            show this help message and exit
+  --txt-path TXT_PATH, --text TXT_PATH, -t TXT_PATH
+                        Path to text folder (default: None)
+  --out-file OUT_FILE   Path to output text file (default: None)
+  --encoding ENCODING   Text file encoding. (default: utf-8)
+  --lang LANG           Language code; it is mainly needed for number/date
+                        conversion during normalization, or for the SpaCy
+                        model during tokenization. For instance, use 'pk'
+                        for Pomak or 'el' for Greek. If left empty, the dates
+                        and numbers will not be converted. (default: None)
+  --nj NJ               Number of jobs to use. Single thread by default (default: 1)
+  --lowercase, --no-lowercase
+                        Convert to lowercase (default: True)
+  --remove-accents, --no-remove-accents
+                        Remove accents from characters (default: False)
+  --remove-punctuation, --no-remove-punctuation
+                        Remove punctuation from sentences (default: True)
+  --lexicalize-dates-and-numbers, --no-lexicalize-dates-and-numbers
+                        Convert dates and numbers to lexical representations (default: True)
+```
+
+For instance, to normalize the Pomak files in place:
+
+`python helper_scripts/normalize_transcription_dir.py --txt studio_xanthis_16kHz/ref/ --lang pk --nj 40`
+
+If you want to save them in a different folder, use the `--out-file` option.
+
 ## Get audio file durations
 
 To get all audio file durations, use the `get_file_durations.sh` script. You can provide a specific folder as a first argument, otherwise the script will look for .wav files in the current folder. Last, the script outputs the durations on the screen; if you want them in a file isntead, redirect the output. E.g.:

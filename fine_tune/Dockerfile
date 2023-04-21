@@ -42,11 +42,6 @@ RUN pip3.9 install -r requirements.txt
 # Install PyTorch with CUDA 11.4 support
 RUN pip3.9 install torch torchvision torchaudio -f https://download.pytorch.org/whl/cu114/torch_stable.html
 
-# Install the text preprocessing submodule
-RUN git clone https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing.git
-WORKDIR asr-text-preprocessing
-RUN pip3.9 install .
-
 # Upgrade otherwise you will get: urllib3 (1.26.15) or chardet (3.0.4) doesn't match a supported version
 RUN pip3.9 install --upgrade requests
 

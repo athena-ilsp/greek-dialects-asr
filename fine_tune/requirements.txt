@@ -6,3 +6,4 @@ numpy==1.22.4
 datasets==2.4.0
 gitpython==3.1.29
 pandas==1.5.3
+git+https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing.git

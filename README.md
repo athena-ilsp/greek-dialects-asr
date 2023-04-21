@@ -11,25 +11,26 @@ To be able to fine-tune your own model, make sure you [install all requirements]
 1. [Re-sample your audio files](#audio-sample-rate) to .wav 16kHz 16-bit mono (if needed)
 2. [Normalize your transcription files](#normalize-transcription-files) (if needed)
    Furthermore, if your transcriptions are in .docx format, use [this helper script](helper_scripts/convert_docx_to_text.py) to convert them to .txt
+3. If you have transcribed your files using Praat or ELAN (.TextGrid and .eaf respectively), use [this script](helper_scripts/segment_audio_reference_based_on_textgrid_and_elan.py) to segment the audio and reference files into smaller parts. In this case, skip the audio segmentation part and go directly to [dataset creation and fine-tuning](#dataset-creation-and-fine-tuning)
 
 ### (Optional) audio segmentation
 
 If your audio files are longer than 30" each, you need to obtain the speech-text alignments (i.e., onset and offset times for each word) to be able to segment the audio files into shorter ones. 
 
 You can obtain the alignments via:
-3. a. The [CTC-segmentation algorithm](#create-alignments) OR 
-3. b. our [Universal SailAlign](https://gitlab.com/ilsp-spmd-all/filotis/universal_sail_align/-/tree/ipa_dict) script.
+4. a. The [CTC-segmentation algorithm](#create-alignments) OR 
+4. b. our [Universal SailAlign](https://gitlab.com/ilsp-spmd-all/filotis/universal_sail_align/-/tree/ipa_dict) script.
 
 CTC-segmentation is less reliable if the pre-trained model used has not been exposed to the target language or if the audio files are long. we recommend using Universal SailAlign for the first iteration or for long audio files.
 
-4. To segment the audio files based on the alignment files use our [wavsplitter](https://gitlab.com/ilsp-spmd-all/filotis/silent-pause-segmentation) (`silent-pause-segmentation') package.
+5. To segment the audio files based on the alignment files use our [wavsplitter](https://gitlab.com/ilsp-spmd-all/filotis/silent-pause-segmentation) (`silent-pause-segmentation') package.
 
 ### Dataset creation and fine-tuning
 
 To fine-tune the model, you can either use the [Dockerfile (see the documentation here)](fine_tune/README.md) or run the following two scripts separately:
 
-5. Use the [dataset creation script](#create-a-dataset) to create the training/evaluation/test splits
-6. [Fine-tune](#fine-tune-a-model) a pre-trained model based on a related language (e.g., based on the language family)
+6. Use the [dataset creation script](#create-a-dataset) to create the training/evaluation/test splits
+7. [Fine-tune](#fine-tune-a-model) a pre-trained model based on a related language (e.g., based on the language family)
 
 ## How to install
 
@@ -69,20 +70,22 @@ To ensure you have properly installed torch:
 True
 ```
 
-### Submodule
+You should now be able to run all the following scripts.
 
-Additionally, you need to install the submodule `asr_text_normalizer`:
+### Text normalizer package
+
+One of the requirements is our [asr_text_normalizer](https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing) repository.
+
+If you want to edit some parts, for instance to be able to verbalize numbers (see [here](#how-to-create-a-dataset-in-other-languages)), you need to edit some source files and install it manually:
 
 ```
-# fetch the submodule
-git submodule update --init --recursive
-
+# clone the repo
+git clone https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing
 cd asr-text-preprocessing
 
+# make your local changes before installing the package
 pip install .
 ```
-
-You should now be able to run all the following scripts.
 
 ## Audio sample rate
 
@@ -173,9 +176,9 @@ For instance, `--exclude-files n5WzHj R_32` will exclude all files by speaker `n
 As mentioned above, if your transcription files are not normalized, use the `--preprocess` option. Some pre-processing steps that have to do with number/date processing are Pomak-specific at the moment. To use with a new language, make sure:
 
 - You provide a new language code, e.g., `el` for greek: `--lang-code el`
-- You provide the correct transcription file encoding if it's not utf-8 (for instance in Pomak it's: `--encoding utf-8-sig`)
+- You provide the correct transcription file encoding if it's not utf-8
 
-Additionally, you might need to edit the submodule script `asr-text-preprocessing/asr_text_normalizer/normalizer.py`:
+Additionally, you might need to edit the text normalizer package (see [here](#text-normalizer-package)):
 1. If you are interested in date conversion, add your language code to the `MONTHS` dict (currently on L27)
 2. If you are interested in number conversion, make sure your language code exists under the `asr-text-preprocessing/asr_text_normalizer/num2words` folder (e.g., `lang_EN.py` for English.). If it doesn't exist, you will need to create a new file and edit it according to the language rules. If the text normalizer script doesn't find the corresponding file, it will throw a warning letting you know that the numbers will *not* be converted.
 3. If you want to simplify an alphabet (e.g., `ü -> u`, edit the `CHARS` dict)
@@ -240,41 +243,7 @@ This script takes as input an audio file and its normalized reference .txt file 
 
 `python helper_scripts/normalize_transcription_dir.py -h`
 
-```
-usage: normalize_transcription_dir.py [-h] --txt-path TXT_PATH [--out-file OUT_FILE] [--encoding ENCODING] [--lang LANG]
-                                      [--nj NJ] [--lowercase] [--remove-accents] [--remove-punctuation]
-                                      [--lexicalize-dates-and-numbers]
-
-Script to preprocess a text for ASR training and testing
-
-optional arguments:
-  -h, --help            show this help message and exit
-  --txt-path TXT_PATH, --text TXT_PATH, -t TXT_PATH
-                        Path to text folder (default: None)
-  --out-file OUT_FILE   Path to output text file (default: None)
-  --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak,
-                        or utf-8 for most other languages (default: utf-8)
-  --lang LANG           Language code; it is mainly needed for number/date
-                        conversion during normalization, or for the SpaCy
-                        model during tokenization. For instance, use 'pk'
-                        for Pomak or 'el' for Greek. If left empty, the dates
-                        and numbers will not be converted. (default: None)
-  --nj NJ               Number of jobs to use. Single thread by default (default: 1)
-  --lowercase, --no-lowercase
-                        Convert to lowercase (default: True)
-  --remove-accents, --no-remove-accents
-                        Remove accents from characters (default: False)
-  --remove-punctuation, --no-remove-punctuation
-                        Remove punctuation from sentences (default: True)
-  --lexicalize-dates-and-numbers, --no-lexicalize-dates-and-numbers
-                        Convert dates and numbers to lexical representations (default: True)
-```
-
-For instance, to normalize the Pomak files in place:
-
-`python helper_scripts/normalize_transcription_dir.py --txt studio_xanthis_16kHz/ref/ --lang pk --nj 40`
-
-If you want to save them in a different folder, use the `--out-file` option.
+See the documentation [here](helper_scripts/README.md#normalize-transcription-files)
 
 When you have normalized files, you can obtain the alignments:
 
@@ -403,7 +372,7 @@ optional arguments:
                         num2words, i.e., for the conversion of numbers into
                         words, which is a language-specific text
                         normalization step. For more details see
-                        https://gitlab.com/ilsp-spmd-all/speech/asr-text-
+                        https://gitlab.com/ilsp-spmd-all/filotis/asr-text-
                         preprocessing (default: None)
 ```
 

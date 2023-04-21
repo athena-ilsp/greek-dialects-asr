@@ -1,4 +1,4 @@
 pydub==0.25.1
 nltk==3.7
 pandas==1.5.1
-
+git+https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing.git
