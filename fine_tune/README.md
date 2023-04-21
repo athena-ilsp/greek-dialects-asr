@@ -56,3 +56,7 @@ If you get errors and you want to use an existing container interactively, use t
 Or you can start it in an interactive manner:
 
 `docker run -it --gpus '"device=0"' --name custom-training -v $PWD/corpus:/fine_tune/corpus -v $PWD/output_model:/fine_tune/output_model xlsr-training /bin/bash`
+
+To see the logs you only need to provide the container name:
+
+`docker logs custom-training`

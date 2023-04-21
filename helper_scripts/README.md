@@ -73,8 +73,7 @@ optional arguments:
                         The delimiter token of the alignments .csv file. (default: )
   --output-dir OUTPUT_DIR
                         The output dir that will contain all audio segments (default: audio_aligned_segments)
-  --encoding ENCODING   The default encoding for Pomak is utf-8-sig. For most languages it should be utf-8
-                        (default: utf-8-sig)
+  --encoding ENCODING   The file encoding (default: utf-8)
 ```
 
 However, it is recommended that you use the **silent pause segmentor script** that only requires the alignment files:

@@ -6,31 +6,37 @@ Speech-to-text solutions for low-resourced languages using wav2vec
 
 To be able to fine-tune your own model, make sure you [install all requirements](#how-to-install) and run the following steps:
 
+### Data preparation
+
 1. [Re-sample your audio files](#audio-sample-rate) to .wav 16kHz 16-bit mono (if needed)
 2. [Normalize your transcription files](#normalize-transcription-files) (if needed)
    Furthermore, if your transcriptions are in .docx format, use [this helper script](helper_scripts/convert_docx_to_text.py) to convert them to .txt
+
+### (Optional) audio segmentation
 
 If your audio files are longer than 30" each, you need to obtain the speech-text alignments (i.e., onset and offset times for each word) to be able to segment the audio files into shorter ones. 
 
 You can obtain the alignments via:
 3. a. The [CTC-segmentation algorithm](#create-alignments) OR 
-3. b. our external [Universal SailAlign](https://gitlab.com/ilsp-spmd-all/filotis/universal_sail_align/-/tree/ipa_dict) script.
+3. b. our [Universal SailAlign](https://gitlab.com/ilsp-spmd-all/filotis/universal_sail_align/-/tree/ipa_dict) script.
 
 CTC-segmentation is less reliable if the pre-trained model used has not been exposed to the target language or if the audio files are long. we recommend using Universal SailAlign for the first iteration or for long audio files.
 
 4. To segment the audio files based on the alignment files use our [wavsplitter](https://gitlab.com/ilsp-spmd-all/filotis/silent-pause-segmentation) (`silent-pause-segmentation') package.
 
+### Dataset creation and fine-tuning
+
+To fine-tune the model, you can either use the [Dockerfile (see the documentation here)](fine_tune/README.md) or run the following two scripts separately:
+
 5. Use the [dataset creation script](#create-a-dataset) to create the training/evaluation/test splits
-
-5. [Fine-tune](#fine-tune-a-model) a pre-trained model based on a related language (e.g., based on the language family)
-
+6. [Fine-tune](#fine-tune-a-model) a pre-trained model based on a related language (e.g., based on the language family)
 
 ## How to install
 
 The package requires python >= 3.7. It is best if you install the packages within a virtual environment. For instance, if you're using conda:
 
 ```
-# create a virtual environment named stt that uses Python version 3.8
+# create a virtual environment named stt that uses Python version 3.9
 conda create -y --name stt python=3.9
 
 # activate the environment
@@ -62,8 +68,6 @@ To ensure you have properly installed torch:
 >>> torch.cuda.is_available()
 True
 ```
-
-And make sure you do not get any CUDA-related messages regarding incompatibility when running the scripts (e.g., fine_tune.py)
 
 ### Submodule
 
