@@ -88,7 +88,7 @@ Before you start, make sure that your audio files are .wav *16kHz mono 16bit*. I
 
 Given a path that contains the audio files and the corresponding reference files in .txt format, you can easily create a .csv dataset using the following script:
 
-`python create_dataset.py -h`
+`python fine_tune/create_dataset.py -h`
 
 ```
 usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model
@@ -132,13 +132,13 @@ options:
 
 For instance:
 
-```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv```
+```python fine_tune/create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv```
 
 will create a training set (`training_pomak_web_voice_collection.csv`) with 80% of the total audio segments, a test set (`test_pomak_web_voice_collection.csv`) with 10% of the segments, and an evaluation set (`eval_pomak_web_voice_collection.csv`) with the final 10% of the segments. To change the exact percentages use the `--training-decimal-fraction`, `--test-decimal-fraction`, and `--eval-decimal-fraction` arguments. They need to add up to 1.0 otherwise you will receive an error message stating the issue.
 
 If you want one whole dataset instead of training/test/evaluation splits, use the `--no-split-dataset` option:
 
-```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --no-split-dataset```
+```python fine_tune/create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --no-split-dataset```
 
 This will output a single .csv file (pomak_web_voice_collection.csv) containing the pre-processed reference text and the physical path to the wav file.
 
@@ -178,11 +178,11 @@ Additionally, you might need to edit the submodule script `asr-text-preprocessin
 
 Currently, all punctuation marks are being removed during processing.
 
-## Fine-tune a model
+## Fine-tune an XLS-R model
 
-To adapt a model on your own data, use the above generated csv dataset file and the fine_tune.py script:
+To adapt a wav2vec2 XLS-R model on your own data, use the above generated csv dataset file and the fine_tune/fine_tune_xlsr.py script:
 
-`python fine_tune.py -h`
+`python fine_tune/fine_tune_xlsr.py -h`
 
 ```
 usage: Script to fine-tune a wav2vec model [-h] [--pretrained-model PRETRAINED_MODEL] [--lang-family LANG_FAMILY]
@@ -210,13 +210,13 @@ optional arguments:
 
 For instance:
 
-`python fine_tune.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-xlsr-west-slavic-pomak --lang-family slavic`
+`python fine_tune/fine_tune_xlsr.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-xlsr-west-slavic-pomak --lang-family slavic`
 
 Will select the generic west-slavic model: `comodoro/wav2vec2-xls-r-300m-west-slavic-cv8`.
 
 If you want to train a different model, use the `--pretrained-model` flag instead:
 
-`python fine_tune.py --pretrained-model classla/wav2vec2-large-slavic-parlaspeech-hr --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-parlaspeech-pomak`
+`python fine_tune/fine_tune_xlsr.py --pretrained-model classla/wav2vec2-large-slavic-parlaspeech-hr --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-parlaspeech-pomak`
 
 The default word delimiter token is the pipe. If you want to change it to a blank space, use this flag: `---word-delimiter-token ' '`
 
@@ -224,7 +224,7 @@ In the unlikely case you want to train the model on a CPU-only, use the `--no-cu
 
 *Note*: If you do not set a specific CUDA number, it will look for the first one (CUDA 0). To specify a different one, make sure you assign a number using `CUDA_VISIBLE_DEVICES`:
 
-`CUDA_VISIBLE_DEVICES=3 python fine_tune.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo --lang slavic`
+`CUDA_VISIBLE_DEVICES=3 python fine_tune/fine_tune_xlsr.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo --lang slavic`
 
 ## Align a .wav file to its reference text
 
@@ -424,7 +424,7 @@ will generate a .csv file (`results_studio_test_set.csv`) in the following forma
 "/data/scratch/filotis/audio_segments/16000/R_08_NK9dIF_56.wav","nevǽstana hi víka","nevǽstana hi víka",0.0,0.0
 ```
 
-It is best, however, to use the dataset split that you created via `create_dataset.py` to fine-tune the model. In that case, run:
+It is best, however, to use the dataset split that you created via `fine_tune/create_dataset.py` to fine-tune the model. In that case, run:
 
 `
 python evaluate_asr.py --dataset-name test_dataset.csv --results-fname results_studio_test_set.csv --model-name classla/wav2vec2-large-slavic-parlaspeech-hr

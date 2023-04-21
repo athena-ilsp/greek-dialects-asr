@@ -123,6 +123,44 @@ def create_dataset_csv(
         dataset.to_csv(dataset_name, index=False)
 
 
+class CustomStoreTrue(argparse.Action):
+    def __init__(self, option_strings, dest, default=None, required=False, help=None):
+        super(CustomStoreTrue, self).__init__(
+            option_strings,
+            dest,
+            nargs="?",
+            const=None,
+            default=default,
+            required=required,
+            help=help,
+        )
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if values in ["False", "false"]:
+            setattr(namespace, self.dest, False)
+        else:
+            setattr(namespace, self.dest, True)
+
+
+class CustomStoreFalse(argparse.Action):
+    def __init__(self, option_strings, dest, default=None, required=False, help=None):
+        super(CustomStoreFalse, self).__init__(
+            option_strings,
+            dest,
+            nargs="?",
+            const=None,
+            default=default,
+            required=required,
+            help=help,
+        )
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if values in ["True", "true"]:
+            setattr(namespace, self.dest, True)
+        else:
+            setattr(namespace, self.dest, False)
+
+
 def parse_arguments():
     """helper script to parse command line arguments"""
     parser = argparse.ArgumentParser(
@@ -156,7 +194,7 @@ def parse_arguments():
         "--no-split-dataset",
         default=True,
         dest="split_dataset",
-        action="store_false",
+        action=CustomStoreFalse,
         help="By default the dataset is split into training, eval, and test datasets. "
         "If you do NOT want to split the dataset, use the --no-split-dataset flag. "
         "Otherwise, the dataset will be split and the corresponding prefix will be added "
@@ -201,14 +239,14 @@ def parse_arguments():
     parser.add_argument(
         "--preprocess",
         dest="preprocess",
-        action="store_true",
+        action=CustomStoreTrue,
         default=False,
         help="Use this flag if the transcript is *not* normalized and needs to be processed.",
     )
     parser.add_argument(
         "--no-lowercasing",
         dest="lowercase",
-        action="store_false",
+        action=CustomStoreFalse,
         default=True,
         help="Use this flag to disable text lowercasing when pre-processing. The destination value "
         "is 'lowercase' which, by default, is set to True.",

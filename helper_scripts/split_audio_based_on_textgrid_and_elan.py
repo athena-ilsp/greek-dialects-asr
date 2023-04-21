@@ -17,7 +17,6 @@ def parse_arguments():
         "Script that splits an audio file into smaller segments based on a .TextGrid/.eaf file",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-
     parser.add_argument(
         "--corpus-path",
         type=str,
@@ -45,6 +44,12 @@ def parse_arguments():
         default=False,
         action="store_true",
         help="Use this flag if you want to process .eaf files only",
+    )
+    parser.add_argument(
+        "--output-path",
+        type=str,
+        default='.',
+        help="The folder in which the results will be stored",
     )
     return parser.parse_args()
 
@@ -103,7 +108,6 @@ def split_praat_audio_and_text(
                 "Files existed before or intervals exist with "
                 f"the same name: {output_name}"
             )
-
         frames = wav_object.getFrames(start, end)
         wav_object.outputFrames(frames, output_full_path)
 
@@ -141,12 +145,9 @@ def split_eaf_audio_and_text(
         )
 
         # Output wave files
-        print(wav_path)
         wav_object = audio.QueryWav(wav_path)
         for i, annotation in enumerate(entries):
-            print(annotation)
             start, end, label = annotation
-
             if silence_labels is not None and label in silence_labels:
                 # ignore this segment
                 continue
@@ -162,7 +163,7 @@ def split_eaf_audio_and_text(
                     f"the same name: {output_name}"
                 )
 
-            wav_object.outputFrames(wav_object.getFrames(start, end), output_full_path)
+            wav_object.outputFrames(wav_object.getFrames(start / 1000, end / 1000), output_full_path)
 
             with open(reference_text_path, "w", encoding="utf-8") as fhandler:
                 fhandler.write(label)
@@ -170,11 +171,14 @@ def split_eaf_audio_and_text(
 
 if __name__ == "__main__":
     args = parse_arguments()
+    if args.output_path != '.':
+        os.makedirs(args.output_path, exist_ok=True)
 
     if not args.elan_files_only:
         text_grid_paths = Path(args.corpus_path).rglob("*.TextGrid")
         for tg_fname in text_grid_paths:
-            wav_fname = re.sub("[_].TextGrid", ".wav", str(tg_fname))
+            # the textgrid might contain an optional underscore
+            wav_fname = re.sub(r'(_?).TextGrid', ".wav", str(tg_fname))
             if not os.path.isfile(wav_fname):
                 print(
                     f"Skipping {tg_fname}: Corresponding audio file ({wav_fname}) not found."
@@ -197,7 +201,7 @@ if __name__ == "__main__":
                     wav_path=wav_fname,
                     textgrid_path=tg_fname,
                     tier_name=tier,
-                    output_path=f"{base_fname}{file_suffix}",
+                    output_path=os.path.join(args.output_path, f"{base_fname}{file_suffix}"),
                 )
 
     if not args.praat_files_only:
@@ -205,7 +209,7 @@ if __name__ == "__main__":
         elan_paths = Path(args.corpus_path).rglob("*.eaf")
         for eaf_fname in elan_paths:
             # allow optional underscore in the filename
-            wav_fname = re.sub("[_].eaf", ".wav", str(eaf_fname))
+            wav_fname = re.sub(r'(_?).eaf', ".wav", str(eaf_fname))
             if not os.path.isfile(wav_fname):
                 print(
                     f"Skipping {eaf_fname}: Corresponding audio file ({wav_fname}) not found."
@@ -216,7 +220,7 @@ if __name__ == "__main__":
             split_eaf_audio_and_text(
                 wav_path=wav_fname,
                 eaf_fname=eaf_fname,
-                output_path=Path(eaf_fname).stem,
+                output_path=os.path.join(args.output_path, Path(eaf_fname).stem),
                 tier_name_starts_with=args.tier_name_starts_with,
                 silence_labels=args.silence_labels,
             )
