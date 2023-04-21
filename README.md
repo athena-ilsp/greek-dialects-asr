@@ -6,30 +6,38 @@ Speech-to-text solutions for low-resourced languages using wav2vec
 
 To be able to fine-tune your own model, make sure you [install all requirements](#how-to-install) and run the following steps:
 
+### Data preparation
+
 1. [Re-sample your audio files](#audio-sample-rate) to .wav 16kHz 16-bit mono (if needed)
 2. [Normalize your transcription files](#normalize-transcription-files) (if needed)
+   Furthermore, if your transcriptions are in .docx format, use [this helper script](helper_scripts/convert_docx_to_text.py) to convert them to .txt
+3. If you have transcribed your files using Praat or ELAN (.TextGrid and .eaf respectively), use [this script](helper_scripts/segment_audio_reference_based_on_textgrid_and_elan.py) to segment the audio and reference files into smaller parts. In this case, skip the audio segmentation part and go directly to [dataset creation and fine-tuning](#dataset-creation-and-fine-tuning)
+
+### (Optional) audio segmentation
 
 If your audio files are longer than 30" each, you need to obtain the speech-text alignments (i.e., onset and offset times for each word) to be able to segment the audio files into shorter ones. 
 
 You can obtain the alignments via:
-3. a. The [CTC-segmentation algorithm](#create-alignments) OR 
-3. b. our external [Universal SailAlign](https://gitlab.com/ilsp-spmd-all/filotis/universal_sail_align/-/tree/ipa_dict) script.
+4. a. The [CTC-segmentation algorithm](#create-alignments) OR 
+4. b. our [Universal SailAlign](https://gitlab.com/ilsp-spmd-all/filotis/universal_sail_align/-/tree/ipa_dict) script.
 
 CTC-segmentation is less reliable if the pre-trained model used has not been exposed to the target language or if the audio files are long. we recommend using Universal SailAlign for the first iteration or for long audio files.
 
-4. To segment the audio files based on the alignment files use our [wavsplitter](https://gitlab.com/ilsp-spmd-all/filotis/silent-pause-segmentation) (`silent-pause-segmentation') package.
+5. To segment the audio files based on the alignment files use our [wavsplitter](https://gitlab.com/ilsp-spmd-all/filotis/silent-pause-segmentation) (`silent-pause-segmentation') package.
 
-5. Use the [dataset creation script](#create-a-dataset) to create the training/evaluation/test splits
+### Dataset creation and fine-tuning
 
-5. [Fine-tune](#fine-tune-a-model) a pre-trained model based on a related language (e.g., based on the language family)
+To fine-tune the model, you can either use the [Dockerfile (see the documentation here)](fine_tune/README.md) or run the following two scripts separately:
 
+6. Use the [dataset creation script](#create-a-dataset) to create the training/evaluation/test splits
+7. [Fine-tune](#fine-tune-a-model) a pre-trained model based on a related language (e.g., based on the language family)
 
 ## How to install
 
 The package requires python >= 3.7. It is best if you install the packages within a virtual environment. For instance, if you're using conda:
 
 ```
-# create a virtual environment named stt that uses Python version 3.8
+# create a virtual environment named stt that uses Python version 3.9
 conda create -y --name stt python=3.9
 
 # activate the environment
@@ -62,22 +70,22 @@ To ensure you have properly installed torch:
 True
 ```
 
-And make sure you do not get any CUDA-related messages regarding incompatibility when running the scripts (e.g., fine_tune.py)
+You should now be able to run all the following scripts.
 
-### Submodule
+### Text normalizer package
 
-Additionally, you need to install the submodule `asr_text_normalizer`:
+One of the requirements is our [asr_text_normalizer](https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing) repository.
+
+If you want to edit some parts, for instance to be able to verbalize numbers (see [here](#how-to-create-a-dataset-in-other-languages)), you need to edit some source files and install it manually:
 
 ```
-# fetch the submodule
-git submodule update --init --recursive
-
+# clone the repo
+git clone https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing
 cd asr-text-preprocessing
 
+# make your local changes before installing the package
 pip install .
 ```
-
-You should now be able to run all the following scripts.
 
 ## Audio sample rate
 
@@ -87,7 +95,7 @@ Before you start, make sure that your audio files are .wav *16kHz mono 16bit*. I
 
 Given a path that contains the audio files and the corresponding reference files in .txt format, you can easily create a .csv dataset using the following script:
 
-`python create_dataset.py -h`
+`python fine_tune/create_dataset.py -h`
 
 ```
 usage: Script to create a dataset in a csv format in order to use it with the dataloader when fine-tuning a model
@@ -131,13 +139,13 @@ options:
 
 For instance:
 
-```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv```
+```python fine_tune/create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv```
 
 will create a training set (`training_pomak_web_voice_collection.csv`) with 80% of the total audio segments, a test set (`test_pomak_web_voice_collection.csv`) with 10% of the segments, and an evaluation set (`eval_pomak_web_voice_collection.csv`) with the final 10% of the segments. To change the exact percentages use the `--training-decimal-fraction`, `--test-decimal-fraction`, and `--eval-decimal-fraction` arguments. They need to add up to 1.0 otherwise you will receive an error message stating the issue.
 
 If you want one whole dataset instead of training/test/evaluation splits, use the `--no-split-dataset` option:
 
-```python create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --no-split-dataset```
+```python fine_tune/create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --no-split-dataset```
 
 This will output a single .csv file (pomak_web_voice_collection.csv) containing the pre-processed reference text and the physical path to the wav file.
 
@@ -168,20 +176,20 @@ For instance, `--exclude-files n5WzHj R_32` will exclude all files by speaker `n
 As mentioned above, if your transcription files are not normalized, use the `--preprocess` option. Some pre-processing steps that have to do with number/date processing are Pomak-specific at the moment. To use with a new language, make sure:
 
 - You provide a new language code, e.g., `el` for greek: `--lang-code el`
-- You provide the correct transcription file encoding if it's not utf-8 (for instance in Pomak it's: `--encoding utf-8-sig`)
+- You provide the correct transcription file encoding if it's not utf-8
 
-Additionally, you might need to edit the submodule script `asr-text-preprocessing/asr_text_normalizer/normalizer.py`:
+Additionally, you might need to edit the text normalizer package (see [here](#text-normalizer-package)):
 1. If you are interested in date conversion, add your language code to the `MONTHS` dict (currently on L27)
 2. If you are interested in number conversion, make sure your language code exists under the `asr-text-preprocessing/asr_text_normalizer/num2words` folder (e.g., `lang_EN.py` for English.). If it doesn't exist, you will need to create a new file and edit it according to the language rules. If the text normalizer script doesn't find the corresponding file, it will throw a warning letting you know that the numbers will *not* be converted.
 3. If you want to simplify an alphabet (e.g., `ü -> u`, edit the `CHARS` dict)
 
 Currently, all punctuation marks are being removed during processing.
 
-## Fine-tune a model
+## Fine-tune an XLS-R model
 
-To adapt a model on your own data, use the above generated csv dataset file and the fine_tune.py script:
+To adapt a wav2vec2 XLS-R model on your own data, use the above generated csv dataset file and the fine_tune/fine_tune_xlsr.py script:
 
-`python fine_tune.py -h`
+`python fine_tune/fine_tune_xlsr.py -h`
 
 ```
 usage: Script to fine-tune a wav2vec model [-h] [--pretrained-model PRETRAINED_MODEL] [--lang-family LANG_FAMILY]
@@ -209,13 +217,13 @@ optional arguments:
 
 For instance:
 
-`python fine_tune.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-xlsr-west-slavic-pomak --lang-family slavic`
+`python fine_tune/fine_tune_xlsr.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-xlsr-west-slavic-pomak --lang-family slavic`
 
 Will select the generic west-slavic model: `comodoro/wav2vec2-xls-r-300m-west-slavic-cv8`.
 
 If you want to train a different model, use the `--pretrained-model` flag instead:
 
-`python fine_tune.py --pretrained-model classla/wav2vec2-large-slavic-parlaspeech-hr --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-parlaspeech-pomak`
+`python fine_tune/fine_tune_xlsr.py --pretrained-model classla/wav2vec2-large-slavic-parlaspeech-hr --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-parlaspeech-pomak`
 
 The default word delimiter token is the pipe. If you want to change it to a blank space, use this flag: `---word-delimiter-token ' '`
 
@@ -223,7 +231,7 @@ In the unlikely case you want to train the model on a CPU-only, use the `--no-cu
 
 *Note*: If you do not set a specific CUDA number, it will look for the first one (CUDA 0). To specify a different one, make sure you assign a number using `CUDA_VISIBLE_DEVICES`:
 
-`CUDA_VISIBLE_DEVICES=3 python fine_tune.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo --lang slavic`
+`CUDA_VISIBLE_DEVICES=3 python fine_tune/fine_tune_xlsr.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo --lang slavic`
 
 ## Align a .wav file to its reference text
 
@@ -235,41 +243,7 @@ This script takes as input an audio file and its normalized reference .txt file 
 
 `python helper_scripts/normalize_transcription_dir.py -h`
 
-```
-usage: normalize_transcription_dir.py [-h] --txt-path TXT_PATH [--out-file OUT_FILE] [--encoding ENCODING] [--lang LANG]
-                                      [--nj NJ] [--lowercase] [--remove-accents] [--remove-punctuation]
-                                      [--lexicalize-dates-and-numbers]
-
-Script to preprocess a text for ASR training and testing
-
-optional arguments:
-  -h, --help            show this help message and exit
-  --txt-path TXT_PATH, --text TXT_PATH, -t TXT_PATH
-                        Path to text folder (default: None)
-  --out-file OUT_FILE   Path to output text file (default: None)
-  --encoding ENCODING   Text file encoding. Use utf-8-sig for pomak,
-                        or utf-8 for most other languages (default: utf-8)
-  --lang LANG           Language code; it is mainly needed for number/date
-                        conversion during normalization, or for the SpaCy
-                        model during tokenization. For instance, use 'pk'
-                        for Pomak or 'el' for Greek. If left empty, the dates
-                        and numbers will not be converted. (default: None)
-  --nj NJ               Number of jobs to use. Single thread by default (default: 1)
-  --lowercase, --no-lowercase
-                        Convert to lowercase (default: True)
-  --remove-accents, --no-remove-accents
-                        Remove accents from characters (default: False)
-  --remove-punctuation, --no-remove-punctuation
-                        Remove punctuation from sentences (default: True)
-  --lexicalize-dates-and-numbers, --no-lexicalize-dates-and-numbers
-                        Convert dates and numbers to lexical representations (default: True)
-```
-
-For instance, to normalize the Pomak files in place:
-
-`python helper_scripts/normalize_transcription_dir.py --txt studio_xanthis_16kHz/ref/ --lang pk --nj 40`
-
-If you want to save them in a different folder, use the `--out-file` option.
+See the documentation [here](helper_scripts/README.md#normalize-transcription-files)
 
 When you have normalized files, you can obtain the alignments:
 
@@ -398,7 +372,7 @@ optional arguments:
                         num2words, i.e., for the conversion of numbers into
                         words, which is a language-specific text
                         normalization step. For more details see
-                        https://gitlab.com/ilsp-spmd-all/speech/asr-text-
+                        https://gitlab.com/ilsp-spmd-all/filotis/asr-text-
                         preprocessing (default: None)
 ```
 
@@ -423,7 +397,7 @@ will generate a .csv file (`results_studio_test_set.csv`) in the following forma
 "/data/scratch/filotis/audio_segments/16000/R_08_NK9dIF_56.wav","nevǽstana hi víka","nevǽstana hi víka",0.0,0.0
 ```
 
-It is best, however, to use the dataset split that you created via `create_dataset.py` to fine-tune the model. In that case, run:
+It is best, however, to use the dataset split that you created via `fine_tune/create_dataset.py` to fine-tune the model. In that case, run:
 
 `
 python evaluate_asr.py --dataset-name test_dataset.csv --results-fname results_studio_test_set.csv --model-name classla/wav2vec2-large-slavic-parlaspeech-hr

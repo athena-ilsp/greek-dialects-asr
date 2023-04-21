@@ -61,8 +61,8 @@ def parse_arguments():
     )
     parser.add_argument(
         "--encoding",
-        default="utf-8-sig",
-        help="The default encoding for Pomak is utf-8-sig. For most languages it should be utf-8",
+        default="utf-8",
+        help="The file encoding",
     )
     return parser.parse_args()
 

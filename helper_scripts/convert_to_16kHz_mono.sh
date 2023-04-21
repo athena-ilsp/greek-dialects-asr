@@ -1,5 +1,6 @@
 #!/bin/bash
-
+# use this to allow .WAV along with .wav
+shopt -s nocaseglob
 # provide the audio folder as the first argument
 input_folder=$1
 

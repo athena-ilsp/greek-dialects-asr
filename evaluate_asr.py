@@ -257,7 +257,7 @@ def parse_arguments():
         "The (two-letter) language code (e.g., 'pk' for Pomak) is only important for "
         "num2words, i.e., for the conversion of numbers into words, which is a language-specific "
         "text normalization step. For more details see "
-        "https://gitlab.com/ilsp-spmd-all/speech/asr-text-preprocessing ",
+        "https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing ",
     )
     args, unknown = parser.parse_known_args()
     return args

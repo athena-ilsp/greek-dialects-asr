@@ -225,6 +225,25 @@ class Wav2VecFineTuner:
         trainer.train()
 
 
+class CustomStoreAction(argparse.Action):
+    def __init__(self, option_strings, dest, default=None, required=False, help=None):
+        super(CustomStoreAction, self).__init__(
+            option_strings,
+            dest,
+            nargs="?",
+            const=None,
+            default=default,
+            required=required,
+            help=help,
+        )
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if values == "False":
+            setattr(namespace, self.dest, False)
+        else:
+            setattr(namespace, self.dest, True)
+
+
 def parse_arguments():
     """helper script to parse command line arguments"""
     parser = argparse.ArgumentParser(
@@ -293,7 +312,7 @@ def parse_arguments():
         help="Use this option to keep the pretrained models' Language Model. This only "
         "works if the vocabulary of the target language matches the one of the pretrained model",
         default=False,
-        action="store_true",
+        action=CustomStoreAction,
     )
     return parser.parse_args()
 
