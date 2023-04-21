@@ -57,3 +57,7 @@ coverage.xml
 
 # Sphinx documentation
 docs/_build/
+
+# wav2vec2 models and results
+*wav2vec*
+*results*

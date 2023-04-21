@@ -9,7 +9,6 @@ from fastapi import FastAPI, Form, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydub import AudioSegment
-
 from speech_to_text import SpeechToText
 
 app = FastAPI()
