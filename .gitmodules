@@ -1,4 +1,3 @@
 [submodule "asr-text-preprocessing"]
 	path = asr-text-preprocessing
 	url = git@gitlab.com:ilsp-spmd-all/filotis/asr-text-preprocessing.git
-
