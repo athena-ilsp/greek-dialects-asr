@@ -1,9 +1,7 @@
 FROM python:3.9
 
 RUN apt-get update -y && \
-    apt-get install -y libsndfile1-dev
-# add ffmpeg as well in case of file conversion
-RUN apt-get install -y ffmpeg
+    apt-get install -y libsndfile1-dev ffmpeg
 
 WORKDIR /code
  
