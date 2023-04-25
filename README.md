@@ -2,6 +2,12 @@
 
 Speech-to-text solutions for low-resourced languages using wav2vec 
 
+# Transcribe audio files 
+
+To transcribe .wav audio files using a pre-trained model, go to the [Whisper folder](whisper/README.md).
+
+If you have fine-tuned an XLS-R model (see the steps below), refer to [this README](api/README.md) in the `api` folder.
+
 # Steps to run the ASR pipeline
 
 To be able to fine-tune your own model, make sure you [install all requirements](#how-to-install) and run the following steps:
@@ -402,7 +408,3 @@ It is best, however, to use the dataset split that you created via `fine_tune/cr
 `
 python evaluate_asr.py --dataset-name test_dataset.csv --results-fname results_studio_test_set.csv --model-name classla/wav2vec2-large-slavic-parlaspeech-hr
 `
-
-## ASR wav file inference
-
-For inference, refer to [this README](api/README.md) in the `api` folder.
