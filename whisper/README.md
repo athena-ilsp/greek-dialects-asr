@@ -53,4 +53,4 @@ To run interactively:
 
 # 3. Google colab
 
-We have also added a [Google colab notebook](https://colab.research.google.com/drive/1U8ThW6JEOpe_3J7HqVgr-sjxPaZcpB2R?usp=sharing) that allows you to transcribe a single .wav file or a .zip containing one or several audio files.
+We have also added a [Google colab notebook](https://colab.research.google.com/drive/1U8ThW6JEOpe_3J7HqVgr-sjxPaZcpB2R?usp=sharing) that allows you to transcribe a single .wav file or a .zip containing one or several audio files. (Go [here](https://colab.research.google.com/drive/1iostHvGyOZSd122Wl-NZHOXBbwhNvr2T?usp=sharing) for the same colab in Greek)
