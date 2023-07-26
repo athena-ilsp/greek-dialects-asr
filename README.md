@@ -25,7 +25,7 @@ If your audio files are longer than 30" each, you need to obtain the speech-text
 
 You can obtain the alignments via:
 4. a. The [CTC-segmentation algorithm](#create-alignments) OR 
-4. b. our [Universal SailAlign](https://gitlab.com/ilsp-spmd-all/filotis/universal_sail_align/-/tree/ipa_dict) script.
+4. b. our [Universal SailAlign](https://gitlab.com/ilsp-spmd-all/filotis/universal_sail_align/) script.
 
 CTC-segmentation is less reliable if the pre-trained model used has not been exposed to the target language or if the audio files are long. we recommend using Universal SailAlign for the first iteration or for long audio files.
 
