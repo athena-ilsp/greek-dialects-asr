@@ -96,6 +96,16 @@ The .csv file will contain one column with the audio path, and one with the audi
 /data/scratch/filotis/studio_xanthis_16kHz/D_10_speakers_xoVY9q_n5WzHj.wav,195.141938
 ```
 
+## Calculate total duration of files that are shorter than 30" (or other threshold)
+
+Similarly, we may want to calculate the total duration of short audio segments only, as longer audio files cannot be used for training.
+
+To calculate the total length of usable audio, run:
+
+`bash calculate_duration.sh /path/to/your/wav/files 27`
+
+where `27` in this case is the threshold in seconds (27" max for each audio file)
+
 ## Split audio segments into sentences
 
 You can use the `split_into_sentences_using_ref_alignments.py` script to split a large audio file into full sentences using the word alignments and the reference files. To be able to run it, install the requirements:
