@@ -1,6 +1,7 @@
 import argparse
 import os
 from pathlib import Path
+
 from pydub import AudioSegment
 
 
@@ -19,12 +20,12 @@ def split_wav_and_transcriptions(wav_dir, annotations_dir, output_path):
     Path(output_path).mkdir(parents=True, exist_ok=True)
 
     # List all wav files and annotations
-    wav_files = [f for f in os.listdir(wav_dir) if f.endswith('.wav')]
-    annotation_files = [f for f in os.listdir(annotations_dir) if f.endswith('.txt')]
+    wav_files = [f for f in os.listdir(wav_dir) if f.endswith(".wav")]
+    annotation_files = [f for f in os.listdir(annotations_dir) if f.endswith(".txt")]
 
     for annotation_file in annotation_files:
         # Assuming a naming convention that matches wav files to annotation files
-        wav_file = annotation_file.replace('.txt', '.wav')
+        wav_file = annotation_file.replace(".txt", ".wav")
         if wav_file in wav_files:
             audio_path = os.path.join(wav_dir, wav_file)
             annotations_path = os.path.join(annotations_dir, annotation_file)
@@ -50,12 +51,18 @@ def split_wav_and_transcriptions(wav_dir, annotations_dir, output_path):
                         segment = audio[start_ms:end_ms]
                         # Save the audio segment
                         filename_stem = Path(audio_path).stem
-                        segment_name = os.path.join(output_path, f"{filename_stem}_{i+1}.wav")
+                        segment_name = os.path.join(
+                            output_path, f"{filename_stem}_{i+1}.wav"
+                        )
                         segment.export(segment_name, format="wav")
 
                         # Save the transcription
-                        transcription_name = os.path.join(output_path, f"{filename_stem}_{i+1}.txt")
-                        with open(transcription_name, "w", encoding="utf-8") as transcription_file:
+                        transcription_name = os.path.join(
+                            output_path, f"{filename_stem}_{i+1}.txt"
+                        )
+                        with open(
+                            transcription_name, "w", encoding="utf-8"
+                        ) as transcription_file:
                             transcription_file.write(text)
 
                         print(
@@ -63,7 +70,9 @@ def split_wav_and_transcriptions(wav_dir, annotations_dir, output_path):
                         )
                 except Exception as e:
                     print(e, line, annotations_path, audio_path)
-                    import sys;sys.exit()
+                    import sys
+
+                    sys.exit()
         else:
             print(f"Annotation file for {wav_file} not found.")
 
@@ -72,7 +81,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Split a WAV file into segments based on the Whisper timestamps."
     )
-    parser.add_argument("--wav-path", type=str, help="Path to the input 16kHz mono .wav files")
+    parser.add_argument(
+        "--wav-path", type=str, help="Path to the input 16kHz mono .wav files"
+    )
     parser.add_argument(
         "--transcriptions-path",
         type=str,
