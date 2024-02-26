@@ -4,6 +4,7 @@ This script is based on the following two tutorials:
 - https://colab.research.google.com/github/patrickvonplaten/notebooks/blob/master/Fine_Tune_XLSR_Wav2Vec2_on_Turkish_ASR_with_%F0%9F%A4%97_Transformers.ipynb
 - https://huggingface.co/comodoro/wav2vec2-xls-r-300m-west-slavic-cv8/tree/main
 """
+
 import argparse
 import itertools
 import json
@@ -112,39 +113,57 @@ class Wav2VecFineTuner:
             # normpath returns only the model name (which is the local path) out of the full name, e.g.,
             # "wav2vec2-large-slavic-parlaspeech-hr" instead of
             # "classla/wav2vec2-large-slavic-parlaspeech-hr"
-            local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
+            if not pretrained_model.startswith("/"):
+                local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
+            else:
+                local_pretrained = pretrained_model
             # now check whether the model exists; download it if not
             check_model_exists_locally(pretrained_model, local_pretrained)
 
-            state_dict = torch.load(
-                f"{local_pretrained}/pytorch_model.bin", map_location="cpu"
-            )
-            # the vocab size doesn't (always) match the original model;
-            # remove the old LM head manually to initialise a new one
-            # otherwise you'll get a size mismatch for lm_head.bias for the new vocabulary size
-            if "lm_head.weight" in state_dict:
-                state_dict.pop("lm_head.weight")
-            if "lm_head.bias" in state_dict:
-                state_dict.pop("lm_head.bias")
+            if os.path.exists(f"{local_pretrained}/pytorch_model.bin"):
+                # The newest models don't have a pytorch_model.bin
+                state_dict = torch.load(
+                    f"{local_pretrained}/pytorch_model.bin", map_location="cpu"
+                )
+                # the vocab size doesn't (always) match the original model;
+                # remove the old LM head manually to initialise a new one
+                # otherwise you'll get a size mismatch for lm_head.bias for the new vocabulary size
+                if "lm_head.weight" in state_dict:
+                    state_dict.pop("lm_head.weight")
+                if "lm_head.bias" in state_dict:
+                    state_dict.pop("lm_head.bias")
 
-            # We might need to adapt some hyperparams, esp. dropout values. Current values
-            # (dropout rate, layer dropout, learning rate) are based on https://arxiv.org/abs/1904.08779
-            # pad_token_id: the model's and CTC's blank token.
-            # To save GPU mem, enable PyTorch's gradient checkpointing and set loss reduction to "mean"
-            self.model = Wav2Vec2ForCTC.from_pretrained(
-                local_pretrained,
-                attention_dropout=0.1,
-                hidden_dropout=0.1,
-                feat_proj_dropout=0.0,
-                mask_time_prob=0.05,
-                layerdrop=0.1,
-                ctc_loss_reduction="mean",
-                ctc_zero_infinity=True,
-                pad_token_id=self.processor.tokenizer.pad_token_id,
-                state_dict=state_dict,  # added due to different vocab size
-                vocab_size=len(self.processor.tokenizer),
-            ).to(self.device)
-            del state_dict  # no longer needed
+                # We might need to adapt some hyperparams, esp. dropout values. Current values
+                # (dropout rate, layer dropout, learning rate) are based on https://arxiv.org/abs/1904.08779
+                # pad_token_id: the model's and CTC's blank token.
+                # To save GPU mem, enable PyTorch's gradient checkpointing and set loss reduction to "mean"
+                self.model = Wav2Vec2ForCTC.from_pretrained(
+                    local_pretrained,
+                    attention_dropout=0.1,
+                    hidden_dropout=0.1,
+                    feat_proj_dropout=0.0,
+                    mask_time_prob=0.0,  # 0.05
+                    layerdrop=0.1,
+                    ctc_loss_reduction="mean",
+                    ctc_zero_infinity=True,
+                    pad_token_id=self.processor.tokenizer.pad_token_id,
+                    state_dict=state_dict,  # added due to different vocab size
+                    vocab_size=len(self.processor.tokenizer),
+                ).to(self.device)
+                del state_dict  # no longer needed
+            else:  # no state dict info
+                self.model = Wav2Vec2ForCTC.from_pretrained(
+                    local_pretrained,
+                    attention_dropout=0.1,
+                    hidden_dropout=0.1,
+                    feat_proj_dropout=0.0,
+                    mask_time_prob=0.0,  # 0.05
+                    layerdrop=0.1,
+                    ctc_loss_reduction="mean",
+                    ctc_zero_infinity=True,
+                    pad_token_id=self.processor.tokenizer.pad_token_id,
+                    vocab_size=len(self.processor.tokenizer),
+                ).to(self.device)
 
         self.model.freeze_feature_encoder()
         self.model.gradient_checkpointing_enable()
@@ -437,7 +456,7 @@ def check_model_exists_locally(pretrained_model, local_pretrained=None):
     if not local_pretrained:
         local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
     # All models have a vocab.json file; check if the file exists locally
-    if not os.path.isfile(f"{local_pretrained}/vocab.json"):
+    if not os.path.isfile(f"{local_pretrained}/config.json"):
         print(
             "The pre-trained model was not found locally. Downloading automatically "
             f"from: https://huggingface.co/{pretrained_model}"

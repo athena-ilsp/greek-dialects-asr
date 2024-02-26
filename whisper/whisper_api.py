@@ -1,11 +1,13 @@
 """API that serves a pre-trained wav2vec2 ASR model"""
-import shutil
-import os
 
+import os
+import shutil
+
+import torch
 from fastapi import FastAPI, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-import torch
+
 import whisper
 
 app = FastAPI()
@@ -36,7 +38,7 @@ async def create_upload_file(audio: UploadFile):
     # remove the temporary file
     os.remove(f"uploads/{audio.filename}")
 
-    return {'filename': audio.filename, 'text': result['text']}
+    return {"filename": audio.filename, "text": result["text"]}
 
 
 @app.get("/", response_class=HTMLResponse)

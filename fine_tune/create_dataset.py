@@ -1,4 +1,5 @@
 """Helper script to create a dataset with a pre-processed reference text and the wav file path"""
+
 import argparse
 import os
 import sys
