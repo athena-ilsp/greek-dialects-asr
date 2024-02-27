@@ -31,6 +31,8 @@ from transformers import (
     Wav2Vec2FeatureExtractor,
     Wav2Vec2ForCTC,
     Wav2Vec2Processor,
+    IntervalStrategy,
+    EarlyStoppingCallback,
 )
 
 # In practice, there aren't many relevant models for language groups.
@@ -58,6 +60,10 @@ class Wav2VecFineTuner:
         no_cuda,
         epochs,
         learning_rate,
+        batch_size,
+        mask_time_prob,
+        max_steps,
+        eval_steps,
     ):
         tokenizer = Wav2Vec2CTCTokenizer(
             vocab_json_file,
@@ -103,7 +109,7 @@ class Wav2VecFineTuner:
                 attention_dropout=0.1,
                 hidden_dropout=0.1,
                 feat_proj_dropout=0.0,
-                mask_time_prob=0.05,
+                mask_time_prob=mask_time_prob,
                 layerdrop=0.1,
                 ctc_loss_reduction="mean",
                 ctc_zero_infinity=True,
@@ -142,7 +148,7 @@ class Wav2VecFineTuner:
                     attention_dropout=0.1,
                     hidden_dropout=0.1,
                     feat_proj_dropout=0.0,
-                    mask_time_prob=0.0,  # 0.05
+                    mask_time_prob=mask_time_prob,
                     layerdrop=0.1,
                     ctc_loss_reduction="mean",
                     ctc_zero_infinity=True,
@@ -157,7 +163,7 @@ class Wav2VecFineTuner:
                     attention_dropout=0.1,
                     hidden_dropout=0.1,
                     feat_proj_dropout=0.0,
-                    mask_time_prob=0.0,  # 0.05
+                    mask_time_prob=mask_time_prob,
                     layerdrop=0.1,
                     ctc_loss_reduction="mean",
                     ctc_zero_infinity=True,
@@ -172,26 +178,29 @@ class Wav2VecFineTuner:
         self.training_args = TrainingArguments(
             output_dir=args.output_model,
             group_by_length=True,
-            per_device_train_batch_size=8,
-            per_device_eval_batch_size=8,
+            per_device_train_batch_size=batch_size,
             gradient_accumulation_steps=2,
-            eval_accumulation_steps=4,
-            # num epochs: found via load_best_model_at_end, I initially let it run for 100 epochs
-            num_train_epochs=epochs,
-            fp16=False,  # set to False to save mem. Can only use with CUDA
-            logging_steps=200,
-            learning_rate=learning_rate,  # suggested: 1e-3, 3e-4,
-            warmup_steps=500,
             save_total_limit=2,  # Only last 2 models are saved. Older ones are deleted.
-            no_cuda=no_cuda,  # added
-            optim="adamw_torch",  # added because the default ("adamw_hf") throws a warning
-            log_level="debug",
-            seed=42,  # we can add the seed to the arguments
+            no_cuda=no_cuda,  # Use CPU if true; added in the extremely rare case that one can't use CUDA
+            #
+            fp16=False,  # set to False to save mem. Can only use with CUDA
+            evaluation_strategy="epoch",  # alt: IntervalStrategy.STEPS
             load_best_model_at_end=True,  # loads best model after training
             # for the above to work, `save_strategy` needs to be the same as `eval_strategy`;
             # if it's steps (instead of epoch), `save_steps` must be a round multiple of eval_steps
-            save_strategy="epoch",
-            evaluation_strategy="epoch",
+            save_strategy="epoch",  # alt: IntervalStrategy.STEPS
+            # eval_accumulation_steps=4,
+            # num epochs: found via load_best_model_at_end, I initially let it run for 100 epochs
+            num_train_epochs=epochs,
+            # save_steps=eval_steps,
+            # eval_steps=eval_steps,
+            # max_steps=max_steps,
+            warmup_steps=int(0.1 * max_steps),  # was: 500
+            logging_steps=50,  # was: 200, 10
+            learning_rate=learning_rate,  # suggested: 1e-3, 3e-4,
+            optim="adamw_torch",  # added because the default ("adamw_hf") throws a warning
+            log_level="debug",
+            seed=42,  # we can add the seed to the arguments
             metric_for_best_model="eval_wer",  # could also be "eval_loss". Neither produces optimal results
             # set to True if metric_for_best_model is set to a value that you're trying to maximize
             greater_is_better=False,
@@ -240,6 +249,7 @@ class Wav2VecFineTuner:
             train_dataset=training_set,
             eval_dataset=eval_set,
             tokenizer=self.processor.feature_extractor,
+            callbacks=[EarlyStoppingCallback(early_stopping_patience=5)],
         )
         trainer.train()
 
@@ -314,10 +324,7 @@ def parse_arguments():
         action="store_true",
     )
     parser.add_argument(
-        "--epochs",
-        help="Number of training epochs",
-        default=35,
-        type=int,
+        "--epochs", help="Number of training epochs", default=35, type=int,
     )
     parser.add_argument(
         "--learning-rate",
@@ -333,6 +340,17 @@ def parse_arguments():
         default=False,
         action=CustomStoreAction,
     )
+    parser.add_argument(
+        "--batch-size", type=int, default=8, help="Batch size for processing files"
+    )
+    parser.add_argument(
+        "--mask-time-prob", type=float, default=0.05, help="mask_time_prob. Can also use 0.4"
+    )
+    parser.add_argument("--max-steps", type=int, default=40000, help="max_steps")
+    parser.add_argument(
+        "--eval-steps", type=int, default=1000, help="Evaluation step interval"
+    )
+
     return parser.parse_args()
 
 
@@ -495,6 +513,10 @@ if __name__ == "__main__":
         no_cuda=args.no_cuda,
         epochs=args.epochs,
         learning_rate=args.learning_rate,
+        batch_size=args.batch_size,
+        mask_time_prob=args.mask_time_prob,
+        max_steps=args.max_steps,
+        eval_steps=args.eval_steps,
     )
 
     # the following pre-processing is using multi-processing but is non-batched.
