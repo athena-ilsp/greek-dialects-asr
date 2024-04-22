@@ -2,6 +2,7 @@ import argparse
 import csv
 import string
 
+from asr_text_normalizer.normalizer import normalize_string
 from jiwer import cer, wer
 
 import whisper
@@ -30,6 +31,17 @@ def remove_punctuation_and_lowercase(text):
     return cleaned_text
 
 
+def normalize(text_str, lang_code=None):
+    return normalize_string(
+        txt=text_str,
+        lang=lang_code,
+        do_lowercase=True,
+        remove_accents=False,
+        lexicalize_dates_and_numbers=True if lang_code else False,
+        remove_punctuation=True,
+    )
+
+
 def process_csv_and_compute_total_wer(model, csv_path, output_path, language):
     total_wer = 0
     total_cer = 0
@@ -43,13 +55,18 @@ def process_csv_and_compute_total_wer(model, csv_path, output_path, language):
         for row in reader:
             audio_path = row["path"]
             reference_sentence = row["sentence"]
-
+            normalized_reference_sentence = normalize(
+                reference_sentence, lang_code=language
+            )
             transcription = transcribe_with_whisper(model, audio_path, language)
-            normalized_transcription = remove_punctuation_and_lowercase(transcription)
-
-            wer, cer = compute_wer_and_cer(reference_sentence, normalized_transcription)
+            normalized_transcription = normalize(transcription, lang_code=language)
+            if normalized_transcription == "υπότιτλοι authorwave":
+                normalized_transcription = ""
+            wer, cer = compute_wer_and_cer(
+                normalized_reference_sentence, normalized_transcription
+            )
             outfile.write(
-                f"{audio_path},{reference_sentence},{normalized_transcription},{wer},{cer}\n"
+                f"{audio_path},{normalized_reference_sentence},{normalized_transcription},{wer},{cer}\n"
             )
 
             total_wer += wer
@@ -65,7 +82,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Transcribe WAV files using Whisper and compute WER"
     )
-    parser.add_argument("--test-set", type=str, help="Path to the test set")
+    parser.add_argument("--dataset", type=str, help="Path to the test set")
     parser.add_argument(
         "--whisper-model", default="large-v3", help="Whisper model name"
     )
@@ -73,7 +90,7 @@ if __name__ == "__main__":
         "--language", default="Greek", help="Whisper model language identification"
     )
     parser.add_argument(
-        "--output", default="results_whisper.csv", help="Name of output file"
+        "--results", default="results_whisper.csv", help="Name of output file"
     )
     args = parser.parse_args()
 
@@ -81,5 +98,5 @@ if __name__ == "__main__":
     whisper_model = whisper.load_model(args.whisper_model)
     print("Processing csv and transcribing audio...")
     process_csv_and_compute_total_wer(
-        whisper_model, args.test_set, args.output, args.language
+        whisper_model, args.dataset, args.results, args.language
     )

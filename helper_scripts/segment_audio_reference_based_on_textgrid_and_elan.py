@@ -31,6 +31,7 @@ def parse_arguments():
     parser.add_argument(
         "--file-suffix",
         type=str,
+        default='',
         help="If your annotation file ends with a certain suffix (e.g., sample1_gen.TextGrid istead of "
         "sample1.TextGrid), provide the _gen suffix.",
     )
@@ -129,7 +130,9 @@ def split_praat_audio_and_text(
     wav_object = audio.QueryWav(wav_path)
     for i, entry in enumerate(entries):
         start, end, label = entry
-
+        if not label:
+            # skip empty segments
+            continue
         output_name = outputTemplate % i
 
         output_full_path = os.path.join(output_path, output_name + ".wav")
@@ -240,7 +243,9 @@ if __name__ == "__main__":
     process_textgrids = not args.elan_files_only
     process_elan = not args.praat_files_only
     if process_textgrids:
-        text_grid_paths = Path(args.corpus_path).rglob(f"*{args.file_suffix}.TextGrid")
+        print(f"*{args.file_suffix}.TextGrid")
+        text_grid_paths = list(Path(args.corpus_path).rglob(f"*{args.file_suffix}.TextGrid"))
+        print("TextGrids:", text_grid_paths)
         for tg_fname in text_grid_paths:
             wav_fname = get_audio_filename(
                 tg_fname, args.file_suffix, annotation_file_ext="TextGrid"
