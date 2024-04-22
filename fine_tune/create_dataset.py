@@ -24,6 +24,7 @@ def create_dataset_csv(
     encoding,
     lang_code,
     excluded_strings,
+    text_suffix
 ):
     """Create a csv containing the normalized reference and the speech arrays.
     @corpus_path: the path containing wav/mp3 files and their reference txt files
@@ -69,7 +70,7 @@ def create_dataset_csv(
                 # skipping audio file because it's too long
                 print("Skipping:", audio_fname, f"({duration}s)")
                 continue
-        reference_fname = f"{os.path.splitext(audio_fname)[0]}.txt"
+        reference_fname = f"{os.path.splitext(audio_fname)[0]}.{text_suffix}"
         # proceed only if there's a reference file as well
         if os.path.isfile(reference_fname):
             if not preprocess:
@@ -173,9 +174,14 @@ def parse_arguments():
     parser.add_argument(
         "--corpus-dir",
         type=str,
-        help="A path to the corpus containing the audio files (*.wav) and the respective "
-        "reference files (*.txt). E.g., /data/scratch/filotis/studio/ on asimov",
+        help="A path to the corpus containing audio-transcript pairs (i.e., audio files (*.wav)"
+        "and the respective reference files (e.g., *.txt).",
         required=True,
+    )
+    parser.add_argument(
+        "--text-suffix",
+        default="txt",
+        help="Text file suffix to look for.",
     )
     parser.add_argument(
         "--dataset-name",
@@ -187,7 +193,7 @@ def parse_arguments():
     parser.add_argument(
         "--cutoff-duration",
         type=float,
-        default=25,
+        default=30,
         help="Only include audio segments that have a total duration less than the threshold "
         "(in seconds). If you do not want that, give a really large threshold.",
     )
@@ -281,4 +287,5 @@ if __name__ == "__main__":
         encoding=args.encoding,
         lang_code=args.lang_code,
         excluded_strings=args.exclude_files,
+        text_suffix=args.text_suffix
     )
