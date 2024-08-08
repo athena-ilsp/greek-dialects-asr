@@ -78,13 +78,13 @@ def file_to_list(filename, encoding="utf-8"):
 
 class SpeechToTextEvaluation:
     """
-    Class that loads a huggingface model, transcribes all files
+    Class that loads an XLS-R model, transcribes all files
     in a directory and evaluates them.
     """
 
     def __init__(self, model_name, model_checkpoint=None, use_cuda=True):
         """Load model and processor"""
-        # load one of the hugging face models
+        # load one of the huggingface models
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() and use_cuda else "cpu"
         )
@@ -216,7 +216,7 @@ def parse_arguments():
     parser.add_argument(
         "--model-name",
         "-m",
-        help="A hugging face pre-trained model (local or remote). If you don't know which"
+        help="An XLS-R pre-trained model (local or on hugging face). If you don't know which"
         "one to choose, look for the language family or a related language here: "
         "https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads",
     )
@@ -254,7 +254,7 @@ def parse_arguments():
         "--lang-code",
         help="(It is only used when paired with --audio-path and --preprocess. "
         "The other option, --dataset-name, contains normalized texts)."
-        "The (two-letter) language code (e.g., 'pk' for Pomak) is only important for "
+        "The (two-letter) language code (e.g., 'el' for Greek) is only important for "
         "num2words, i.e., for the conversion of numbers into words, which is a language-specific "
         "text normalization step. For more details see "
         "https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing ",

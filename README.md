@@ -201,10 +201,10 @@ Similarly, use the following script to fine-tune a (most likely whisper-medium) 
 
 You can use the following script to transcribe and evaluate a wav2vec model on a path containing audio files and their transcription.
 
-`python evaluate_asr.py -h`
+`python xlsr_inference/evaluate_xlsr_model.py -h`
 
 ```
-usage: evaluate_asr.py [-h] [--audio-path AUDIO_PATH]
+usage: evaluate_xlsr_model.py [-h] [--audio-path AUDIO_PATH]
                        [--dataset-name DATASET_NAME] [--model-name MODEL_NAME]
                        [--checkpoint-id CHECKPOINT_ID] [--no-cuda]
                        [--results-fname RESULTS_FNAME] [--preprocess]
@@ -260,7 +260,7 @@ optional arguments:
 You can either evaluate a folder containing .wav and .txt files, or provide a dataset .csv file. For instance: 
 
 `
-python evaluate_asr.py --dataset-name test_cretan_corrected_segments.csv --results-fname results_test_cretan_corrected_segments.csv --model-name xls-r-cretan_corrected_segments
+python xlsr_inference/evaluate_xlsr_model.py --dataset-name test_cretan_corrected_segments.csv --results-fname results_test_cretan_corrected_segments.csv --model-name xls-r-cretan_corrected_segments
 `
 
 will generate a .csv file (`results_test_cretan_corrected_segments.csv`) in the following format:
