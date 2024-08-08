@@ -1,12 +1,14 @@
-# Speech-to-text
+# Speech Recognition for Greek Dialects: A Challenging Benchmark
 
-Speech-to-text solutions for low-resourced languages using wav2vec 
+This repo provides speech-to-text solutions for low-resourced languages (e.g., Greek dialects) using XLS-R and Whisper models. 
 
-# Transcribe audio files 
+The following scripts were used to train and evaluate ASR models for 4 Greek dialects: Aivaliot, Cretan, Messenian, Griko. See: 
+
+S. Vakirtzian, C. Tsoukala, S. Bompolas, K. Mouzou, V. Stamou, G. Paraskevopoulos, A. Dimakis, S. Markantonatou, A. Ralli, A. Anastasopoulos, Speech Recognition for Greek Dialects: A Challenging Benchmark, Proceedings of the Annual Conference of the International Speech Communication Association (INTERSPEECH), 2024.
+
+# Steps to fine-tune and evaluate a Whisper model
 
 To transcribe .wav audio files using a [pre-trained Whisper model](https://github.com/openai/whisper?tab=readme-ov-file#available-models-and-languages), or transcribe files and compute the WER using a fine-tuned Whisper model, go to the [Whisper folder](whisper/README.md).
-
-If you have fine-tuned an XLS-R model (see the steps below), refer to [this README](api/README.md) in the `api` folder.
 
 # Steps to fine-tune and evaluate an XLS-R model
 
@@ -267,3 +269,6 @@ will generate a .csv file (`results_test_cretan_corrected_segments.csv`) in the 
 "/home/speech_to_text/cretan_corrected_segments/03_kaseta_No_10_a/03_kaseta_No_10_a_095.wav","τ απαντά αυτός και γυρίζει","τ απαντά αυτός και γυρίζει",0.0,0.0
 "/home/speech_to_text/cretan_corrected_segments/03_kaseta_No_10_a/03_kaseta_No_10_a_017.wav","αυτά μπρε βαρβατίζουνε","αυτά μπρε βαρβατίζουνε",0.0,0.0
 ```
+
+If you want to transcribe new files using your fine-tuned XLS-R model, refer to [this README](api/README.md) in the `api` folder.
+
