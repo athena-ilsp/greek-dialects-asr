@@ -4,11 +4,11 @@ Speech-to-text solutions for low-resourced languages using wav2vec
 
 # Transcribe audio files 
 
-To transcribe .wav audio files using a pre-trained model, go to the [Whisper folder](whisper/README.md).
+To transcribe .wav audio files using a [pre-trained Whisper model](https://github.com/openai/whisper?tab=readme-ov-file#available-models-and-languages), or transcribe files and compute the WER using a fine-tuned Whisper model, go to the [Whisper folder](whisper/README.md).
 
 If you have fine-tuned an XLS-R model (see the steps below), refer to [this README](api/README.md) in the `api` folder.
 
-# Steps to run the ASR pipeline
+# Steps to fine-tune and evaluate an XLS-R model
 
 To be able to fine-tune your own model, make sure you [install all requirements](#how-to-install) and run the following steps:
 
@@ -19,17 +19,7 @@ To be able to fine-tune your own model, make sure you [install all requirements]
    Furthermore, if your transcriptions are in .docx format, use [this helper script](helper_scripts/convert_docx_to_text.py) to convert them to .txt
 3. If you have transcribed your files using Praat or ELAN (.TextGrid and .eaf respectively), use [this script](helper_scripts/segment_audio_reference_based_on_textgrid_and_elan.py) to segment the audio and reference files into smaller parts. In this case, skip the audio segmentation part and go directly to [dataset creation and fine-tuning](#dataset-creation-and-fine-tuning)
 
-### (Optional) audio segmentation
-
-If your audio files are longer than 30" each, you need to obtain the speech-text alignments (i.e., onset and offset times for each word) to be able to segment the audio files into shorter ones. 
-
-You can obtain the alignments via:
-4. a. The [CTC-segmentation algorithm](#create-alignments) OR 
-4. b. our [Universal SailAlign](https://gitlab.com/ilsp-spmd-all/filotis/universal_sail_align/) script.
-
-CTC-segmentation is less reliable if the pre-trained model used has not been exposed to the target language or if the audio files are long. we recommend using Universal SailAlign for the first iteration or for long audio files.
-
-5. To segment the audio files based on the alignment files use our [wavsplitter](https://gitlab.com/ilsp-spmd-all/filotis/silent-pause-segmentation) (`silent-pause-segmentation') package.
+If your audio files are longer than 30" each and you haven't transcribed them with timestamps (using ELAN or Praat), you need to obtain the speech-text alignments (i.e., onset and offset times for each word) to be able to segment the audio files into shorter ones. For a possible solution, check [this repo](https://gitlab.com/ilsp-spmd-all/filotis/speech_to_text#optional-audio-segmentation).
 
 ### Dataset creation and fine-tuning
 
@@ -40,11 +30,11 @@ To fine-tune the model, you can either use the [Dockerfile (see the documentatio
 
 ## How to install
 
-The package requires python >= 3.7. It is best if you install the packages within a virtual environment. For instance, if you're using conda:
+It is best if you install the packages within a virtual environment. For instance, if you're using conda:
 
 ```
-# create a virtual environment named stt that uses Python version 3.9
-conda create -y --name stt python=3.9
+# create a virtual environment named, e.g., stt that uses Python version 3.11
+conda create -y --name stt python=3.11
 
 # activate the environment
 conda activate stt
@@ -60,14 +50,6 @@ If you want to deactivate the environment run: `conda deactivate`
 
 `pip install torch torchvision torchaudio --extra-index-url https://download.pytorch.org/whl/cu114`
 
-which results in the following torch* version:
-
-```
-torch==1.13.1
-torchaudio==0.13.1
-torchvision==0.14.1
-```
-
 To ensure you have properly installed torch:
 
 ```
@@ -77,21 +59,6 @@ True
 ```
 
 You should now be able to run all the following scripts.
-
-### Text normalizer package
-
-One of the requirements is our [asr_text_normalizer](https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing) repository.
-
-If you want to edit some parts, for instance to be able to verbalize numbers (see [here](#how-to-create-a-dataset-in-other-languages)), you need to edit some source files and install it manually:
-
-```
-# clone the repo
-git clone https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing
-cd asr-text-preprocessing
-
-# make your local changes before installing the package
-pip install .
-```
 
 ## Audio sample rate
 
@@ -145,26 +112,26 @@ options:
 
 For instance:
 
-```python fine_tune/create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv```
+```python fine_tune/create_dataset.py --corpus-dir /home/speech_to_text/cretan_corrected_segments/ --dataset-name cretan_corrected_segments.csv --lang-code el```
 
-will create a training set (`training_pomak_web_voice_collection.csv`) with 80% of the total audio segments, a test set (`test_pomak_web_voice_collection.csv`) with 10% of the segments, and an evaluation set (`eval_pomak_web_voice_collection.csv`) with the final 10% of the segments. To change the exact percentages use the `--training-decimal-fraction`, `--test-decimal-fraction`, and `--eval-decimal-fraction` arguments. They need to add up to 1.0 otherwise you will receive an error message stating the issue.
+will create a training set (`training_cretan_corrected_segments.csv`) with 80% of the total audio segments, a test set (`test_cretan_corrected_segments.csv`) with 10% of the segments, and an evaluation set (`eval_cretan_corrected_segments.csv`) with the final 10% of the segments.
+To change the exact percentages use the `--training-decimal-fraction`, `--test-decimal-fraction`, and `--eval-decimal-fraction` arguments. They need to add up to 1.0 otherwise you will receive an error message stating the issue.
 
 If you want one whole dataset instead of training/test/evaluation splits, use the `--no-split-dataset` option:
 
-```python fine_tune/create_dataset.py --corpus-dir /data/scratch/filotis/web_voice_collection/ --dataset-name pomak_web_voice_collection.csv --no-split-dataset```
+```python fine_tune/create_dataset.py --corpus-dir /home/speech_to_text/cretan_corrected_segments/ --dataset-name cretan_corrected_segments.csv --no-split-dataset```
 
-This will output a single .csv file (pomak_web_voice_collection.csv) containing the pre-processed reference text and the physical path to the wav file.
+This will output a single .csv file (cretan_corrected_segments.csv) containing the pre-processed reference text and the physical path to the wav file.
 
 All output dataset files are in the following format, where `path` is the absolute path and `sentence` the normalized reference text:
 
 ```csv
 path,sentence
-/data/scratch/filotis/audio_segments/16000/R_78_NK9dIF_35.wav,hóǧena víka
-/data/scratch/filotis/audio_segments/16000/R_52_NK9dIF_13.wav,alá agýna némom níta annók fránka
-/data/scratch/filotis/audio_segments/16000/R_08_n5WzHj_10.wav,žábana flíza faf bunáren
-/data/scratch/filotis/audio_segments/16000/R_04_n5WzHj_46.wav,da jé zǿmiš da só ažónite
-/data/scratch/filotis/audio_segments/16000/R_32_n5WzHj_45.wav,níta nǽko drúgo rábato da právi
-/data/scratch/filotis/audio_segments/16000/R_25_xoVY9q_151.wav,i dal je rábato i dečǿmne mu
+/home/speech_to_text/cretan_corrected_segments/04_kaseta_No_15/04_kaseta_No_15_071.wav,κι η μελεμενιά που ήθελε ψιλή κουβέντα
+/home/speech_to_text/cretan_corrected_segments/10_kaseta_No_40_b/10_kaseta_No_40_b_564.wav,κι έχει και κομπολόι με κάτι χάντρες
+/home/speech_to_text/cretan_corrected_segments/10_kaseta_No_40_b/10_kaseta_No_40_b_143.wav,από σπίτι σε σπίτι κάνουνε το γυρολόγο
+/home/speech_to_text/cretan_corrected_segments/04_kaseta_No_15/04_kaseta_No_15_065.wav,άφεριμ
+/home/speech_to_text/cretan_corrected_segments/07_kaseta_No_19_b/07_kaseta_No_19_b_356.wav,μέχρι αύριο
 ```
 
 Optional steps:
@@ -176,18 +143,6 @@ Optional steps:
 If you want to exclude a certain speaker or audio file pattern, provide a speaker id or a list of string after the `--exclude-files` flag.
 
 For instance, `--exclude-files n5WzHj R_32` will exclude all files by speaker `n5WzHj` AND any files with the id `R_32`, even if they were read by another speaker.
-
-# How to create a dataset in other languages:
-
-As mentioned above, if your transcription files are not normalized, use the `--preprocess` option. Some pre-processing steps that have to do with number/date processing are Pomak-specific at the moment. To use with a new language, make sure:
-
-- You provide a new language code, e.g., `el` for greek: `--lang-code el`
-- You provide the correct transcription file encoding if it's not utf-8
-
-Additionally, you might need to edit the text normalizer package (see [here](#text-normalizer-package)):
-1. If you are interested in date conversion, add your language code to the `MONTHS` dict (currently on L27)
-2. If you are interested in number conversion, make sure your language code exists under the `asr-text-preprocessing/asr_text_normalizer/num2words` folder (e.g., `lang_EN.py` for English.). If it doesn't exist, you will need to create a new file and edit it according to the language rules. If the text normalizer script doesn't find the corresponding file, it will throw a warning letting you know that the numbers will *not* be converted.
-3. If you want to simplify an alphabet (e.g., `ü -> u`, edit the `CHARS` dict)
 
 Currently, all punctuation marks are being removed during processing.
 
@@ -223,13 +178,11 @@ optional arguments:
 
 For instance:
 
-`python fine_tune/fine_tune_xlsr.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-xlsr-west-slavic-pomak --lang-family slavic`
+`python fine_tune/fine_tune_xlsr.py --training-dataset-name training_cretan_corrected_segments.csv --eval-dataset-name eval_cretan_corrected_segments.csv --output-model wav2vec2-xlsr-cretan`
 
-Will select the generic west-slavic model: `comodoro/wav2vec2-xls-r-300m-west-slavic-cv8`.
+will fine-tune the default multilingual model `voidful/wav2vec2-xlsr-multilingual-56`.
 
-If you want to train a different model, use the `--pretrained-model` flag instead:
-
-`python fine_tune/fine_tune_xlsr.py --pretrained-model classla/wav2vec2-large-slavic-parlaspeech-hr --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec2-parlaspeech-pomak`
+If you want to fine-tune a different model, use the `--pretrained-model` flag instead.
 
 The default word delimiter token is the pipe. If you want to change it to a blank space, use this flag: `---word-delimiter-token ' '`
 
@@ -237,92 +190,9 @@ In the unlikely case you want to train the model on a CPU-only, use the `--no-cu
 
 *Note*: If you do not set a specific CUDA number, it will look for the first one (CUDA 0). To specify a different one, make sure you assign a number using `CUDA_VISIBLE_DEVICES`:
 
-`CUDA_VISIBLE_DEVICES=3 python fine_tune/fine_tune_xlsr.py --training-dataset-name training_pomak_web_voice_collection.csv --eval-dataset-name eval_pomak_web_voice_collection.csv --output-model wav2vec-pomak-web-demo --lang slavic`
+`CUDA_VISIBLE_DEVICES=3 python fine_tune/fine_tune_xlsr.py --training-dataset-name training_cretan_corrected_segments.csv --eval-dataset-name eval_cretan_corrected_segments.csv --output-model xls-r-cretan_corrected_segments`
 
-## Align a .wav file to its reference text
-
-This script takes as input an audio file and its normalized reference .txt file and outputs a tab-seperated file with the onset time (in seconds), offset (in seconds), and the aligned word.
-
-*Note* that you need to provide normalized transcription files. You can use the following helper script to normalize them:
-
-### Normalize transcription files
-
-`python helper_scripts/normalize_transcription_dir.py -h`
-
-See the documentation [here](helper_scripts/README.md#normalize-transcription-files)
-
-When you have normalized files, you can obtain the alignments:
-
-### Create alignments
-
-`python create_alignments.py -h`
-
-```
-usage: create_alignments.py [-h] [--model-name MODEL_NAME] [--lang-family LANG_FAMILY]
-                            [--no-cuda] [--wav WAV] [--ref REF] [--audio-folder AUDIO_FOLDER]
-                            [--transcription-folder TRANSCRIPTION_FOLDER]
-                            [--word-delimiter-reference WORD_DELIMITER_REFERENCE]
-                            [--delimiter DELIMITER] [--output-dir OUTPUT_DIR]
-                            [--show-plots-and-info] [--save-word-segments]
-
-Align a reference file and a corresponding wav file
-
-optional arguments:
-  -h, --help            show this help message and exit
-  --model-name MODEL_NAME
-                        A hugging face pre-trained model (local or remote). If you don't know which one to choose, look for the language family or a related language here:
-                        https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads (default: None)
-  --lang-family LANG_FAMILY
-                        In case you don't know which pre-trained model to use and you cannot look it up on huggingface, provide the language family and a relevant model will be selected
-                        for you.Currently supported options: ['slavic', 'latin', 'baltic', 'arabic', 'cyrillic'] (default: None)
-  --no-cuda             Use this flag to run on CPUs only, even if a GPU is available (default: False)
-  --wav WAV             the audio file that will be aligned (default: None)
-  --ref REF             The *normalized* reference txt file with the transcription. If you need to normalize the files, refer to: python asr-text-
-                        preprocessing/asr_text_normalizer/normalizer.py -h (default: None)
-  --audio-folder AUDIO_FOLDER
-                        Path to a folder containing multiple .wav files (default: None)
-  --transcription-folder TRANSCRIPTION_FOLDER
-                        Path to a folder containing the *normalized* reference .txt files of the audio files above. You can leave it empty if the .txt files are in the same folder as
-                        the audio files. (default: None)
-  --word-delimiter-reference WORD_DELIMITER_REFERENCE
-                        The word delimiter token of the reference text. Usually it's just a blank space. (default: )
-  --delimiter DELIMITER
-                        Output file delimiter (between onset, offset, and word) (default: )
-  --output-dir OUTPUT_DIR
-                        The output dir containing all word segments (default: alignment_files)
-  --show-plots-and-info
-                        Use this flag to show all plots and alignment details (default: False)
-  --save-word-segments  Use this flag to save all word segments into individual .wav files (default: False)
-  ```
-
-You can either provide i) a single pair using the --ref (reference) file and --wav (audio) file, or ii) an --audio-folder and --transcription-folder containing multiple audio-reference pairs.
-
-For instance, `python create_alignments.py --ref examples/R_274_n5WzHj.txt --wav examples/R_274_n5WzHj.wav --lang-family slavic --output-dir alignments` will output an `alignments/alignments_R_274_n5WzHj.lab` file starting with the following lines:
-
-```csv
-onset	offset	word
-1.522	2.283	zatvóreny
-2.443	2.543	še
-2.643	2.763	so
-3.023	3.384	útre
-3.984	4.265	vrit
-4.365	5.286	mečítevene
-5.626	5.846	faf
-5.947	6.527	górnese
-6.808	7.388	pomácky
-```
-
-If you want to change the folder in which the alignment files will be saved, provide the target folder using the `--output-dir` flag.
-
-As mentioned in the help message above, there is no default model. You need to provide a hugging face pre-trained model (local or remote). If you don't have a model and you don't know which one to choose, look for the language family or a related language [here](https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads) and provide the model name using the `--model-name` flag.
-
-If you cannot chose a model from the Hugging Face space, use the `--lang-family` and a generic model for that language family will be selected for you. For instance, for Pomak you can use `--lang-family slavic`. In cases where such generic model doesn't exist, we automatically use a pre-trained multilingual model ([`voidful/wav2vec2-xlsr-multilingual-56`](https://huggingface.co/voidful/wav2vec2-xlsr-multilingual-56)).
-
-Note that:
-1. the pre-trained model relevance is crucial for the alignment process. For instance, if you use the multilingual model (`--model voidful/wav2vec2-xlsr-multilingual-56`) for the Pomak example file, you will receive incorrect onset and offset times. For easy inspection of the alignment quality, you can save the word segments using the `--save-segments` flag. The individual .wav segments (e.g., the word `zatvóreny`) will be saved in the same folder. If you need more information regarding the alignments, usually for debugging purposes, use the ` --show-plots-and-info` flag.
-2. if your audio files are long, it is likely that you will get a CUDA mem error for those files and you won't get an alignment. To align these files, use the `--no-cuda` option to run the script on the CPU. If you are aligning several pairs, the script will look for files that have no alignment file in the output folder, and will only run those on the CPU.
-
-## Evaluate the ASR
+## Evaluate the (XLS-R based) ASR
 
 You can use the following script to transcribe and evaluate a wav2vec model on a path containing audio files and their transcription.
 
@@ -385,26 +255,15 @@ optional arguments:
 You can either evaluate a folder containing .wav and .txt files, or provide a dataset .csv file. For instance: 
 
 `
-python evaluate_asr.py --audio-path /data/scratch/filotis/audio_segments/16000 --results-fname results_studio_test_set.csv --model-name classla/wav2vec2-large-slavic-parlaspeech-hr
+python evaluate_asr.py --dataset-name test_cretan_corrected_segments.csv --results-fname results_test_cretan_corrected_segments.csv --model-name xls-r-cretan_corrected_segments
 `
 
-will generate a .csv file (`results_studio_test_set.csv`) in the following format:
+will generate a .csv file (`results_test_cretan_corrected_segments.csv`) in the following format:
 
 ```csv
 "file_name","reference","transcription","wer","cer"
-"/data/scratch/filotis/audio_segments/16000/R_09_NK9dIF_11.wav","i agá je janyštísal kóštono","i agá je janyštísal kóštono",0.0,0.0
-"/data/scratch/filotis/audio_segments/16000/R_10_n5WzHj_43.wav","agá ja ftásala u tæh čúknala vratána","agá ja ftásala u tæh čúknala vratána",0.0,0.0
-"/data/scratch/filotis/audio_segments/16000/R_05_n5WzHj_70.wav","póhnava annóš vratána","póhnava annóš vratána",0.0,0.0
-"/data/scratch/filotis/audio_segments/16000/R_09_NK9dIF_8.wav","dašlól je denǿn da právet svádbono i svírkyne gi je búlo ču faf cǽlo sélono","dašlól je denǿn da právet svádbono i svírkyne gi je búlo ču faf cǽlo sélono",0.0,0.0
-"/data/scratch/filotis/audio_segments/16000/R_54_NK9dIF_12.wav","at kak še vrítsi da izgášame","at kak še vrítsi da izgášame",0.0,0.0
-"/data/scratch/filotis/audio_segments/16000/R_36_n5WzHj_32.wav","faf sélono adín golǽm doš na móža da ti stóri kólkono zaráre še ti stóri faf kasabóno","faf sélono adín golǽm doš na móža da ti stóri kólkono zaráre še ti stóri faf kasabóno",0.0,0.0
-"/data/scratch/filotis/audio_segments/16000/R_73_NK9dIF_7.wav","pak žána at zengíne ni kotróni je ne paglǿva","pak žána at zengíne nikotróni je ne paglǿva",22.22,2.27
-"/data/scratch/filotis/audio_segments/16000/R_32_n5WzHj_57.wav","razdelíli so vrítsi líryne i hasán si je atišlól pak na barčínono na kózyne","razdelíli so vrítsi líryne i hasán si je atišlól pak na barčínono na kózyne",0.0,0.0
-"/data/scratch/filotis/audio_segments/16000/R_08_NK9dIF_56.wav","nevǽstana hi víka","nevǽstana hi víka",0.0,0.0
+"/home/speech_to_text/cretan_corrected_segments/03_kaseta_No_10_a/03_kaseta_No_10_a_006.wav","το ζυγωτό που το στρώναμε στ ατζιρίτι","το ζυγωτό που το στρώναμε στ ατζηρίτι",14.29,2.7
+"/home/speech_to_text/cretan_corrected_segments/03_kaseta_No_10_a/03_kaseta_No_10_a_217.wav","να ξεκουραδώσω κουράδια","να ξεκουραδώσω κουράδια",0.0,0.0
+"/home/speech_to_text/cretan_corrected_segments/03_kaseta_No_10_a/03_kaseta_No_10_a_095.wav","τ απαντά αυτός και γυρίζει","τ απαντά αυτός και γυρίζει",0.0,0.0
+"/home/speech_to_text/cretan_corrected_segments/03_kaseta_No_10_a/03_kaseta_No_10_a_017.wav","αυτά μπρε βαρβατίζουνε","αυτά μπρε βαρβατίζουνε",0.0,0.0
 ```
-
-It is best, however, to use the dataset split that you created via `fine_tune/create_dataset.py` to fine-tune the model. In that case, run:
-
-`
-python evaluate_asr.py --dataset-name test_dataset.csv --results-fname results_studio_test_set.csv --model-name classla/wav2vec2-large-slavic-parlaspeech-hr
-`
