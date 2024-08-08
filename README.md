@@ -6,13 +6,10 @@ The following scripts were used to train and evaluate ASR models for 4 Greek dia
 
 S. Vakirtzian, C. Tsoukala, S. Bompolas, K. Mouzou, V. Stamou, G. Paraskevopoulos, A. Dimakis, S. Markantonatou, A. Ralli, A. Anastasopoulos, Speech Recognition for Greek Dialects: A Challenging Benchmark, Proceedings of the Annual Conference of the International Speech Communication Association (INTERSPEECH), 2024.
 
-# Steps to fine-tune and evaluate a Whisper model
 
-To transcribe .wav audio files using a [pre-trained Whisper model](https://github.com/openai/whisper?tab=readme-ov-file#available-models-and-languages), or transcribe files and compute the WER using a fine-tuned Whisper model, go to the [Whisper folder](whisper/README.md).
+# Steps to fine-tune and evaluate an XLS-R or Whisper model
 
-# Steps to fine-tune and evaluate an XLS-R model
-
-To be able to fine-tune your own model, make sure you [install all requirements](#how-to-install) and run the following steps:
+To be able to fine-tune your own model, make sure you [install the requirements](#how-to-install) and run the following steps:
 
 ### Data preparation
 
@@ -64,7 +61,7 @@ You should now be able to run all the following scripts.
 
 ## Audio sample rate
 
-Before you start, make sure that your audio files are .wav *16kHz mono 16bit*. If you need to change the sample rate or the number of channels, use [this helper script](helper_scripts/README.md#convert-all-files-in-a-folder-to-16khz-mono)
+Before you start fine-tuning, make sure that your audio files are .wav *16kHz mono 16bit*. If you need to change the sample rate or the number of channels, use [this helper script](helper_scripts/README.md#convert-all-files-in-a-folder-to-16khz-mono)
 
 ## Create a dataset
 
@@ -188,13 +185,19 @@ If you want to fine-tune a different model, use the `--pretrained-model` flag in
 
 The default word delimiter token is the pipe. If you want to change it to a blank space, use this flag: `---word-delimiter-token ' '`
 
-In the unlikely case you want to train the model on a CPU-only, use the `--no-cuda` flag.
-
 *Note*: If you do not set a specific CUDA number, it will look for the first one (CUDA 0). To specify a different one, make sure you assign a number using `CUDA_VISIBLE_DEVICES`:
 
 `CUDA_VISIBLE_DEVICES=3 python fine_tune/fine_tune_xlsr.py --training-dataset-name training_cretan_corrected_segments.csv --eval-dataset-name eval_cretan_corrected_segments.csv --output-model xls-r-cretan_corrected_segments`
 
-## Evaluate the (XLS-R based) ASR
+### Whisper fine-tuning
+
+Similarly, use the following script to fine-tune a (most likely whisper-medium) model:
+
+`python fine_tune/fine_tune_whisper -h`
+
+## Evaluation and inference
+
+### XLS-R model 
 
 You can use the following script to transcribe and evaluate a wav2vec model on a path containing audio files and their transcription.
 
@@ -270,5 +273,8 @@ will generate a .csv file (`results_test_cretan_corrected_segments.csv`) in the 
 "/home/speech_to_text/cretan_corrected_segments/03_kaseta_No_10_a/03_kaseta_No_10_a_017.wav","αυτά μπρε βαρβατίζουνε","αυτά μπρε βαρβατίζουνε",0.0,0.0
 ```
 
-If you want to transcribe new files using your fine-tuned XLS-R model, refer to [this README](api/README.md) in the `api` folder.
+If you want to transcribe new files using your fine-tuned XLS-R model, refer to [this README](xlsr_inference/README.md) in the `xlsr_inference` folder.
 
+### Whisper
+
+To transcribe .wav audio files using a [pre-trained Whisper model](https://github.com/openai/whisper?tab=readme-ov-file#available-models-and-languages), or [transcribe files and compute the WER](whisper_inference/transcribe_and_compute_wer.py) using a fine-tuned Whisper model, go to the [Whisper folder](whisper_inference/README.md).
