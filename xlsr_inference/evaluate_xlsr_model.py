@@ -34,8 +34,30 @@ def compute_metrics(references, transcriptions, results_fname, audio_fnames=None
     @transcriptions: predictions list
     @results_fname: csv file in which the resutls will be saved
     @audio_fnames: a list with the corresponding audio file names."""
-    wer_result = wer(truth=references, hypothesis=transcriptions)
-    cer_result = cer(truth=references, hypothesis=transcriptions)
+    # Filter out empty references and their corresponding transcriptions
+    filtered_references = []
+    filtered_transcriptions = []
+    filtered_fnames = []
+    
+    for idx, (ref, trans) in enumerate(zip(references, transcriptions)):
+        if ref and ref.strip():  # Only keep non-empty references
+            filtered_references.append(ref)
+            filtered_transcriptions.append(trans)
+            if audio_fnames:
+                filtered_fnames.append(audio_fnames[idx])
+            else:
+                filtered_fnames.append("")
+    
+    num_skipped = len(references) - len(filtered_references)
+    if num_skipped > 0:
+        print(f"Skipped {num_skipped} examples with empty references")
+    
+    if not filtered_references:
+        print("Warning: No valid (non-empty) references found!")
+        return
+
+    wer_result = wer(truth=filtered_references, hypothesis=filtered_transcriptions)
+    cer_result = cer(truth=filtered_references, hypothesis=filtered_transcriptions)
     print(
         "Total WER:",
         show_percentage(wer_result),
@@ -173,9 +195,9 @@ class SpeechToTextEvaluation:
 
         compute_metrics(references, transcriptions, results_filename, audio_files)
 
-    def evaluate_dataset(self, dataset_name, results_filename):
+    def evaluate_dataset_csv(self, dataset_name, results_filename):
         """
-        Load a dataset containing paths to audio files and their normalized reference
+        Load a CSV dataset containing paths to audio files and their normalized reference
         Transcribe them and compute the WER/CER metrics
         """
         # load the test set in the following manner, otherwise it'll be regarded a training split
@@ -194,6 +216,101 @@ class SpeechToTextEvaluation:
             audio_fnames=dataset["path"],
         )
 
+    def evaluate_hf_dataset(
+        self, 
+        dataset_name, 
+        results_filename, 
+        split="test",
+        audio_column="audio",
+        text_column="normalized_text"
+    ):
+        """
+        Load a Hugging Face dataset and evaluate it
+        
+        Args:
+            dataset_name: Name of HF dataset or local path
+            results_filename: Where to save results CSV
+            split: Which split to evaluate (default: "test")
+            audio_column: Name of the audio column (default: "audio")
+            text_column: Name of the text column (default: "normalized_text")
+        """
+        print(f"Loading dataset '{dataset_name}' split '{split}'...")
+        
+        # Try to load from HF Hub or local path
+        if os.path.isdir(dataset_name):
+            dataset = load_dataset(dataset_name, split=split)
+        else:
+            dataset = load_dataset(dataset_name, split=split)
+        
+        print(f"Dataset loaded. Total examples: {len(dataset)}")
+        print(f"Dataset columns: {dataset.column_names}")
+        
+        # Verify columns exist
+        if audio_column not in dataset.column_names:
+            raise ValueError(
+                f"Audio column '{audio_column}' not found. Available columns: {dataset.column_names}"
+            )
+        if text_column not in dataset.column_names:
+            # Try alternative text column names
+            text_alternatives = ["sentence", "text", "raw_text", "transcription"]
+            for alt in text_alternatives:
+                if alt in dataset.column_names:
+                    print(f"Using '{alt}' as text column instead of '{text_column}'")
+                    text_column = alt
+                    break
+            else:
+                raise ValueError(
+                    f"Text column '{text_column}' not found. Available columns: {dataset.column_names}"
+                )
+        
+        references = []
+        transcriptions = []
+        audio_fnames = []
+        
+        print("Transcribing audio files...")
+        for idx, example in enumerate(dataset):
+            if idx % 10 == 0:
+                print(f"Processing example {idx + 1}/{len(dataset)}...")
+            
+            # Get audio data
+            audio = example[audio_column]
+            
+            # Handle different audio formats
+            if isinstance(audio, dict):
+                # If audio is already loaded with array
+                if "array" in audio:
+                    speech_array = audio["array"]
+                # If we need to load from path
+                elif "path" in audio:
+                    speech_array, _ = librosa.load(audio["path"], sr=16000)
+                else:
+                    raise ValueError("Audio dict must contain 'array' or 'path'")
+            else:
+                # Audio might be a path string
+                speech_array, _ = librosa.load(audio, sr=16000)
+            
+            # Transcribe
+            transcriptions += self.transcribe(speech_array)
+            
+            # Get reference text
+            references.append(example[text_column])
+            
+            # Get filename for reporting
+            if isinstance(audio, dict) and "path" in audio:
+                audio_fnames.append(audio["path"])
+            elif isinstance(audio, str):
+                audio_fnames.append(audio)
+            else:
+                audio_fnames.append(f"example_{idx}")
+        
+        print("\nComputing metrics...")
+        compute_metrics(
+            references=references,
+            transcriptions=transcriptions,
+            results_fname=results_filename,
+            audio_fnames=audio_fnames,
+        )
+
 
 def parse_arguments():
     """Parse CLI arguments"""
@@ -205,20 +322,36 @@ def parse_arguments():
         "--audio-path",
         "-a",
         help="Path to audio files and their transcription. Use this option "
-        "if you have a folder you want to evaluate, or the `--dataset-name` flag if you have "
-        "generated a dataset (e.g., using create_dataset.py).",
+        "if you have a folder you want to evaluate.",
     )
     parser.add_argument(
-        "--dataset-name",
-        help="The file name of the .csv dataset containing the "
-        "normalized reference text and the audio file path",
+        "--dataset-csv",
+        help="Path to a CSV file containing 'path' and 'sentence' columns.",
+    )
+    parser.add_argument(
+        "--dataset-hf",
+        help="Name of a Hugging Face dataset (e.g., 'your-username/dataset-name') or local path.",
+    )
+    parser.add_argument(
+        "--split",
+        help="Which split to evaluate for HF datasets (default: test)",
+        default="test",
+    )
+    parser.add_argument(
+        "--audio-column",
+        help="Name of the audio column in HF dataset (default: audio)",
+        default="audio",
+    )
+    parser.add_argument(
+        "--text-column",
+        help="Name of the text column in HF dataset (default: normalized_text)",
+        default="normalized_text",
     )
     parser.add_argument(
         "--model-name",
         "-m",
-        help="An XLS-R pre-trained model (local or on hugging face). If you don't know which"
-        "one to choose, look for the language family or a related language here: "
-        "https://huggingface.co/models?pipeline_tag=automatic-speech-recognition&sort=downloads",
+        required=True,
+        help="An XLS-R pre-trained model (local or on hugging face).",
     )
     parser.add_argument(
         "--checkpoint-id",
@@ -246,20 +379,14 @@ def parse_arguments():
     )
     parser.add_argument(
         "--encoding",
-        help="(It is only used when paired with --audio-path. The other option, "
-        "--dataset-name, contains normalized texts). Reference text encoding. ",
+        help="Reference text encoding (only for --audio-path).",
         default="utf-8",
     )
     parser.add_argument(
         "--lang-code",
-        help="(It is only used when paired with --audio-path and --preprocess. "
-        "The other option, --dataset-name, contains normalized texts)."
-        "The (two-letter) language code (e.g., 'el' for Greek) is only important for "
-        "num2words, i.e., for the conversion of numbers into words, which is a language-specific "
-        "text normalization step. For more details see "
-        "https://gitlab.com/ilsp-spmd-all/filotis/asr-text-preprocessing ",
+        help="Two-letter language code for text normalization (only for --audio-path with --preprocess).",
     )
-    args, unknown = parser.parse_known_args()
+    args = parser.parse_args()
     return args
 
 
@@ -271,16 +398,19 @@ if __name__ == "__main__":
         model_checkpoint=args.checkpoint_id,
         use_cuda=not args.no_cuda,
     )
-    if not (args.audio_path or args.dataset_name):
+    
+    # Check that at least one input method is provided
+    if not (args.audio_path or args.dataset_csv or args.dataset_hf):
         sys.exit(
-            "You need to either provide a dataset (--dataset-name) or a path to a "
-            "directory containing .wav and .txt reference files (--audio-path"
+            "You need to provide one of: --audio-path, --dataset-csv, or --dataset-hf"
         )
+    
     if args.preprocess and not args.lang_code:
         warnings.warn(
             message="You have not provided a language code; the numbers will not be pre-processed."
         )
 
+    # Evaluate based on input type
     if args.audio_path:
         asr_eval.evaluate_dir(
             audio_dir=args.audio_path,
@@ -289,7 +419,16 @@ if __name__ == "__main__":
             lang_code=args.lang_code,
             normalize_files=args.preprocess,
         )
-    elif args.dataset_name:
-        asr_eval.evaluate_dataset(
-            dataset_name=args.dataset_name, results_filename=args.results_fname
+    elif args.dataset_csv:
+        asr_eval.evaluate_dataset_csv(
+            dataset_name=args.dataset_csv, 
+            results_filename=args.results_fname
+        )
+    elif args.dataset_hf:
+        asr_eval.evaluate_hf_dataset(
+            dataset_name=args.dataset_hf,
+            results_filename=args.results_fname,
+            split=args.split,
+            audio_column=args.audio_column,
+            text_column=args.text_column,
         )

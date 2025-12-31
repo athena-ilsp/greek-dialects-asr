@@ -158,8 +158,8 @@ class WhisperFineTuner:
         pred_str = self.tokenizer.batch_decode(pred_ids, skip_special_tokens=True)
         label_str = self.tokenizer.batch_decode(label_ids, skip_special_tokens=True)
 
-        wer_result = wer(truth=label_str, hypothesis=pred_str)
-        cer_result = cer(truth=label_str, hypothesis=pred_str)
+        wer_result = wer(reference=label_str, hypothesis=pred_str)
+        cer_result = cer(reference=label_str, hypothesis=pred_str)
         return {"wer": wer_result, "cer": cer_result}
 
     def train_model(self, training_set, eval_set):
