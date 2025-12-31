@@ -56,8 +56,8 @@ def compute_metrics(references, transcriptions, results_fname, audio_fnames=None
         print("Warning: No valid (non-empty) references found!")
         return
 
-    wer_result = wer(truth=filtered_references, hypothesis=filtered_transcriptions)
-    cer_result = cer(truth=filtered_references, hypothesis=filtered_transcriptions)
+    wer_result = wer(reference=filtered_references, hypothesis=filtered_transcriptions)
+    cer_result = cer(reference=filtered_references, hypothesis=filtered_transcriptions)
     print(
         "Total WER:",
         show_percentage(wer_result),
@@ -74,8 +74,8 @@ def compute_metrics(references, transcriptions, results_fname, audio_fnames=None
         for idx, (prediction, reference) in enumerate(
             zip(transcriptions, references), start=1
         ):
-            tmp_wer = show_percentage(wer(truth=reference, hypothesis=prediction))
-            tmp_cer = show_percentage(cer(truth=reference, hypothesis=prediction))
+            tmp_wer = show_percentage(wer(reference=reference, hypothesis=prediction))
+            tmp_cer = show_percentage(cer(reference=reference, hypothesis=prediction))
             fname = audio_fnames[idx - 1] if audio_fnames is not None else ""
             writer.writerow([fname, reference, prediction, tmp_wer, tmp_cer])
 

@@ -233,7 +233,7 @@ def parse_arguments():
     parser.add_argument(
         "--batch-size", type=int, default=8, help="Batch size for processing files"
     )
-    parser.add_argument("--max-steps", type=int, default=40000, help="max_steps")
+    parser.add_argument("--max-steps", type=int, default=8000, help="max_steps")
     parser.add_argument(
         "--steps-eval", type=int, default=1000, help="Evaluation step interval"
     )
