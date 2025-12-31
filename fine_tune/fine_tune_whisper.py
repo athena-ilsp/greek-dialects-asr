@@ -227,7 +227,7 @@ def parse_arguments():
         "--learning-rate",
         "--lrate",
         help="Training learning rate",
-        default=3e-4,
+        default=1e-5,
         type=float,
     )
     parser.add_argument(

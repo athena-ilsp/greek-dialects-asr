@@ -75,6 +75,12 @@ def collect_files_from_folders(
             else:
                 normalized_text = raw_text
 
+            if not normalized_text or normalized_text.strip() == "":
+                logger.info(
+                    f"Skipping file due to empty normalized text: {audio_fname}"
+                )
+                continue
+
             paths.append(audio_fname)
             raw_texts.append(raw_text)
             normalized_ref.append(normalized_text)
