@@ -1,4 +1,5 @@
 """Speech-to-text basic script"""
+
 import argparse
 import os
 
@@ -142,9 +143,9 @@ class SpeechToText:
             try:
                 logits = self.model(
                     inputs.input_values,
-                    attention_mask=inputs.attention_mask
-                    if "attention_mask" in inputs
-                    else None,
+                    attention_mask=(
+                        inputs.attention_mask if "attention_mask" in inputs else None
+                    ),
                 ).logits
             except RuntimeError as error:
                 torch.cuda.empty_cache()

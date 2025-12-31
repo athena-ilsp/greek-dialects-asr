@@ -25,14 +25,14 @@ import torch
 from datasets import load_dataset
 from jiwer import cer, wer
 from transformers import (
+    EarlyStoppingCallback,
+    IntervalStrategy,
     Trainer,
     TrainingArguments,
     Wav2Vec2CTCTokenizer,
     Wav2Vec2FeatureExtractor,
     Wav2Vec2ForCTC,
     Wav2Vec2Processor,
-    IntervalStrategy,
-    EarlyStoppingCallback,
 )
 
 # In practice, there aren't many relevant models for language groups.
@@ -324,7 +324,10 @@ def parse_arguments():
         action="store_true",
     )
     parser.add_argument(
-        "--epochs", help="Number of training epochs", default=35, type=int,
+        "--epochs",
+        help="Number of training epochs",
+        default=35,
+        type=int,
     )
     parser.add_argument(
         "--learning-rate",
@@ -344,7 +347,10 @@ def parse_arguments():
         "--batch-size", type=int, default=8, help="Batch size for processing files"
     )
     parser.add_argument(
-        "--mask-time-prob", type=float, default=0.05, help="mask_time_prob. Can also use 0.4"
+        "--mask-time-prob",
+        type=float,
+        default=0.05,
+        help="mask_time_prob. Can also use 0.4",
     )
     parser.add_argument("--max-steps", type=int, default=40000, help="max_steps")
     parser.add_argument(

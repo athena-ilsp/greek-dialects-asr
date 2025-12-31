@@ -117,9 +117,9 @@ class SpeechToTextEvaluation:
         with torch.no_grad():
             logits = self.model(
                 inputs.input_values,
-                attention_mask=inputs.attention_mask
-                if "attention_mask" in inputs
-                else None,
+                attention_mask=(
+                    inputs.attention_mask if "attention_mask" in inputs else None
+                ),
             ).logits
 
         predicted_ids = torch.argmax(logits, dim=-1)

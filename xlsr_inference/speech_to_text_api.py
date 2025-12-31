@@ -1,4 +1,5 @@
 """API that serves a pre-trained wav2vec2 ASR model"""
+
 import io
 import os
 import random

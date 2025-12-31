@@ -1,6 +1,8 @@
-import textgrid
-import os
 import argparse
+import os
+
+import textgrid
+
 
 def convert_textgrid_to_txt(input_path):
     # Check if the input path is a directory
@@ -17,6 +19,7 @@ def convert_textgrid_to_txt(input_path):
     else:
         print("No TextGrid files found or the path is invalid.")
 
+
 def process_textgrid(file_path):
     try:
         # Load the TextGrid file
@@ -27,7 +30,7 @@ def process_textgrid(file_path):
         output_file_path = f"{base_name}.txt"
 
         # Open the output file for writing
-        with open(output_file_path, 'w') as output_file:
+        with open(output_file_path, "w") as output_file:
             # Process each tier
             for tier in tg.tiers:
                 # Process each interval in the tier
@@ -41,13 +44,18 @@ def process_textgrid(file_path):
     except Exception as e:
         print(f"An error occurred processing {file_path}: {e}")
 
+
 def main():
-    parser = argparse.ArgumentParser(description="Convert TextGrid files to text files.")
-    parser.add_argument("path", help="Path to a TextGrid file or directory containing TextGrid files.")
+    parser = argparse.ArgumentParser(
+        description="Convert TextGrid files to text files."
+    )
+    parser.add_argument(
+        "path", help="Path to a TextGrid file or directory containing TextGrid files."
+    )
     args = parser.parse_args()
 
     convert_textgrid_to_txt(args.path)
 
+
 if __name__ == "__main__":
     main()
-

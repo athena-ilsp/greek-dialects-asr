@@ -4,11 +4,10 @@ import os
 import shutil
 
 import torch
+import whisper
 from fastapi import FastAPI, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-
-import whisper
 
 app = FastAPI()
 

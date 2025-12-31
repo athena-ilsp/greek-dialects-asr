@@ -3,6 +3,7 @@ Module that extracts text from .docx (i.e., MS XML Word) documents.
 Code adapted from http://etienned.github.io/posts/extract-text-from-word-docx-simply/
 which was in turn inspired by https://github.com/mikemaccana/python-docx)
 """
+
 import argparse
 import os
 import zipfile

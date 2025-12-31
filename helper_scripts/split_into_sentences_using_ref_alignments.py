@@ -1,6 +1,7 @@
 """
 Script to split the original audio files into smaller sentence segments using the alignments AND the reference files
 """
+
 import argparse
 import glob
 import os

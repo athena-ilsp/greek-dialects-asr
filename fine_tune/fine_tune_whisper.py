@@ -79,9 +79,9 @@ class WhisperFineTuner:
             learning_rate=learning_rate,
             warmup_steps=500,  # int(0.1 * max_steps)
             max_steps=5000,
-            gradient_checkpointing=True,
+            gradient_checkpointing=False,
             fp16=True,  # set to False to save mem. Can only use with CUDA
-            evaluation_strategy="steps",  # epoch?
+            eval_strategy="steps",  # epoch?
             per_device_eval_batch_size=8,
             predict_with_generate=True,
             generation_max_length=225,
@@ -97,17 +97,53 @@ class WhisperFineTuner:
             log_level="debug",
         )
 
-
     def prepare_dataset(self, batch, sampling_rate=16000):
         """prepares the input values and labels for training"""
-        batch["array"], _ = librosa.load(batch["path"], sr=sampling_rate)
-        # compute log-Mel input features from input audio array
-        batch["input_features"] = self.feature_extractor(
-            batch["array"], sampling_rate=sampling_rate
+
+        # Handle the nested audio dictionary structure
+        if "audio" in batch:
+            audio_data = batch["audio"]
+            if isinstance(audio_data, dict):
+                if "array" in audio_data:
+                    audio_array = audio_data["array"]
+                elif "path" in audio_data:
+                    audio_array, _ = librosa.load(audio_data["path"], sr=sampling_rate)
+                else:
+                    raise ValueError("Audio data must contain either 'array' or 'path'")
+            else:
+                audio_array = audio_data
+        elif "array" in batch:
+            audio_array = batch["array"]
+        elif "path" in batch:
+            audio_array, _ = librosa.load(batch["path"], sr=sampling_rate)
+        else:
+            raise ValueError("Batch must contain 'audio', 'array', or 'path'")
+
+        # Compute log-Mel input features
+        input_features = self.feature_extractor(
+            audio_array, sampling_rate=sampling_rate
         ).input_features[0]
 
-        # encode target text to label ids
-        batch["labels"] = self.tokenizer(batch["sentence"]).input_ids
+        # Store as list, not tensor
+        batch["input_features"] = (
+            input_features.tolist()
+            if hasattr(input_features, "tolist")
+            else list(input_features)
+        )
+
+        # Handle text field
+        if "normalized_text" in batch:
+            text = batch["normalized_text"]
+        elif "sentence" in batch:
+            text = batch["sentence"]
+        elif "raw_text" in batch:
+            text = batch["raw_text"]
+        else:
+            raise ValueError("Batch must contain text field")
+
+        # Encode target text to label ids - store as list
+        batch["labels"] = self.tokenizer(text).input_ids
+
         return batch
 
     def compute_metrics(self, pred):
@@ -135,9 +171,16 @@ class WhisperFineTuner:
             eval_dataset=eval_set,
             data_collator=self.data_collator,
             compute_metrics=self.compute_metrics,
-            tokenizer=self.processor.feature_extractor,
+            processing_class=self.processor.feature_extractor,
         )
         trainer.train()
+
+        # Save the final best model
+        print(f"Saving final model to {self.training_args.output_dir}")
+        trainer.save_model(self.training_args.output_dir)
+        self.processor.save_pretrained(self.training_args.output_dir)
+
+        print("Training complete! Model saved and ready for upload to Hugging Face.")
 
 
 def parse_arguments():
@@ -164,16 +207,8 @@ def parse_arguments():
         "a space to make it more visible",
     )
     parser.add_argument(
-        "--training-dataset-name",
-        help="The file name of the .csv training dataset containing the "
-        "normalized reference text and the audio file path. See: create_dataset.py",
-        required=True,
-    )
-    parser.add_argument(
-        "--eval-dataset-name",
-        "--validation-dataset-name",
-        help="The file name of the .csv validation dataset containing the "
-        "normalized reference text and the audio file path. See: create_dataset.py",
+        "--dataset-name",
+        help="Path to a local dataset or the name of a Hugging Face repository dataset. For local paths, provide the full path.",
         required=True,
     )
     parser.add_argument(
@@ -223,6 +258,9 @@ class DataCollatorSpeechSeq2SeqWithPadding:
             input_features, return_tensors="pt"
         )
 
+        # Make sure we create new tensors, not reuse existing ones
+        batch["input_features"] = batch["input_features"].clone()
+
         # get the tokenized label sequences
         label_features = [{"input_ids": feature["labels"]} for feature in features]
         # pad the labels to max length
@@ -243,15 +281,44 @@ class DataCollatorSpeechSeq2SeqWithPadding:
         return batch
 
 
+def load_huggingface_dataset(dataset_name, dataset_config=None):
+    """
+    Tries to load a Hugging Face dataset from a local path first,
+    and if not available, falls back to loading from the Hugging Face Hub.
+
+    Args:
+        dataset_name (str): Name of the Hugging Face dataset.
+        dataset_config (str, optional): Configuration name of the dataset (if applicable).
+
+    Returns:
+        dataset: Loaded Hugging Face dataset.
+    """
+    if os.path.isdir(dataset_name):
+        dataset_dir_name = os.path.basename(dataset_name)
+        # Attempt to load dataset from local path
+        print(f"Loading dataset '{dataset_name}' from local path...")
+        return load_dataset(dataset_dir_name)
+
+    # If not found locally or no local path specified, load from Hugging Face hub
+    try:
+        print(f"Loading dataset '{dataset_name}' from Hugging Face Hub...")
+        if dataset_config:
+            return load_dataset(dataset_name, dataset_config)
+        return load_dataset(dataset_name)
+    except Exception as e:
+        print(f"Error loading dataset '{dataset_name}': {e}")
+        return None
+
+
 if __name__ == "__main__":
     args = parse_arguments()
 
-    # load training and eval datasets
-    data_files = {"train": args.training_dataset_name, "eval": args.eval_dataset_name}
-    dataset = load_dataset("csv", data_files=data_files)
+    # load datasets
+    dataset = load_huggingface_dataset(args.dataset_name)
+    print(dataset)
 
     training_dataset = dataset["train"]
-    eval_dataset = dataset["eval"]
+    eval_dataset = dataset["validation"]
 
     ft_trainer = WhisperFineTuner(
         whisper_model=args.whisper_model,
@@ -263,15 +330,15 @@ if __name__ == "__main__":
         eval_steps=args.steps_eval,
     )
 
-    # the following pre-processing is using multi-processing but is non-batched.
-    # To use batched, change prepare_dataset() to load
-    # the wav files in batches and add batched=True, batch_size=16 arguments to map()
-    training_dataset = training_dataset.map(ft_trainer.prepare_dataset)
-    eval_dataset = eval_dataset.map(ft_trainer.prepare_dataset)
-
-    # remove redundant columns
-    training_dataset = training_dataset.remove_columns(["array", "path", "sentence"])
-    eval_dataset = eval_dataset.remove_columns(["array", "path", "sentence"])
+    # Apply preprocessing
+    training_dataset = training_dataset.map(
+        ft_trainer.prepare_dataset,
+        remove_columns=training_dataset.column_names,
+        num_proc=4,  # Use multiple processes for faster preprocessing
+    )
+    eval_dataset = eval_dataset.map(
+        ft_trainer.prepare_dataset, remove_columns=eval_dataset.column_names, num_proc=4
+    )
 
     # start training
     ft_trainer.train_model(training_set=training_dataset, eval_set=eval_dataset)

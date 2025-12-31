@@ -5,9 +5,16 @@ import re
 from pathlib import Path
 from typing import List
 
+import chardet
 import pympi
 from praatio import audio, textgrid
 from pydub import AudioSegment
+
+
+def parse_labels_to_ignore(labels_str):
+    """Convert a comma-separated string into a list of labels."""
+    # Split by commas, strip whitespace, and return as a list
+    return [label.strip() for label in labels_str.split(",")]
 
 
 def parse_arguments():
@@ -31,14 +38,15 @@ def parse_arguments():
     parser.add_argument(
         "--file-suffix",
         type=str,
-        default='',
+        default="",
         help="If your annotation file ends with a certain suffix (e.g., sample1_gen.TextGrid istead of "
         "sample1.TextGrid), provide the _gen suffix.",
     )
     parser.add_argument(
-        "--silence-labels",
-        type=str,
-        help="Optional label that marks a silence in a segment",
+        "--labels-to-ignore",
+        type=parse_labels_to_ignore,
+        default="xxx, ?, ###",
+        help="Comma-separated list of labels to ignore in the segments (e.g., 'xxx, ?, ###'). These labels mark silence, ineligible sounds, or sections containing sensitive items that should be ignored.",
     )
     parser.add_argument(
         "--praat-files-only",
@@ -85,12 +93,23 @@ def append_duplicated_suffix(fname, suffix="_dupl"):
     return f"{name}{suffix}.{extension}"
 
 
+def detect_file_encoding(file_path):
+    """Detect file encoding using chardet."""
+    with open(file_path, "rb") as f:
+        raw_data = f.read(
+            10000
+        )  # Read the first 10k bytes (can adjust based on the file size)
+    result = chardet.detect(raw_data)
+    encoding = result["encoding"]
+    return encoding
+
+
 def split_praat_audio_and_text(
     wav_path: str,
     textgrid_path: str,
     tier_name: str,
     output_path: str,
-    silence_labels: List = ["", "xxx", ";", "silences"],
+    labels_to_ignore: List,
 ):
     """
     This is a modified version of the original splitAudioOnTier Praat script
@@ -102,7 +121,7 @@ def split_praat_audio_and_text(
         textgrid_path:
         tier_name:
         output_path:
-        silence_labels: the labels for silent regions.  If silences are
+        labels_to_ignore: the labels for silent regions.  If silences are
             unlabeled intervals (i.e. blank) then leave this alone.  If
             silences are labeled using praat's "annotate >> to silences"
             then this value should be "silences"
@@ -110,11 +129,31 @@ def split_praat_audio_and_text(
     if not os.path.exists(output_path):
         os.mkdir(output_path)
 
+    # Some TextGrids contained "κlass" instead of "class". Preprocess TextGrid and replace
+    file_encoding = detect_file_encoding(textgrid_path)
+    with open(textgrid_path, "r", encoding=file_encoding) as file:
+        textgrid_content = file.read()
+    if "κlass" in textgrid_content:
+        print("Found 'κlass' in the TextGrid file, replacing it with 'class'...")
+
+        # Replace "κlass" with "class"
+        textgrid_content = textgrid_content.replace("κlass", "class")
+
+        # Save the modified TextGrid content back to the file
+        with open(textgrid_path, "w", encoding=file_encoding) as file:
+            file.write(textgrid_content)
+
     tg = textgrid.openTextgrid(textgrid_path, False, duplicateNamesMode="rename")
     entries = tg.getTier(tier_name).entries
 
-    if silence_labels is not None:
-        entries = [entry for entry in entries if entry.label not in silence_labels]
+    if labels_to_ignore is not None and labels_to_ignore != [""]:
+        print(len(entries), "entries before Labels to ignore:", labels_to_ignore)
+        entries = [
+            entry
+            for entry in entries
+            if not any(ignore in entry.label for ignore in labels_to_ignore)
+        ]
+        print(len(entries), "entries AFTER FILTERING")
     # Calculate the order of magnitude if entries is not empty
     order_of_magnitude = (
         int(math.floor(math.log10(len(entries)))) if len(entries) else 0
@@ -139,8 +178,12 @@ def split_praat_audio_and_text(
         reference_text_path = output_full_path.replace(".wav", ".txt")
 
         if os.path.exists(output_full_path):
-            output_full_path = append_duplicated_suffix(fname=output_full_path, suffix="_dupl")
-            reference_text_path = append_duplicated_suffix(fname=reference_text_path, suffix="_dupl")
+            output_full_path = append_duplicated_suffix(
+                fname=output_full_path, suffix="_dupl"
+            )
+            reference_text_path = append_duplicated_suffix(
+                fname=reference_text_path, suffix="_dupl"
+            )
             print(
                 f"Files existed before ({output_path}/{output_name}) or intervals exist with the same name. "
                 f"Renaming to {output_full_path}, {reference_text_path}"
@@ -156,7 +199,7 @@ def split_praat_audio_and_text(
 
 
 def split_eaf_audio_and_text(
-    wav_path, eaf_fname, output_path, tier_name_starts_with, silence_labels
+    wav_path, eaf_fname, output_path, tier_name_starts_with, labels_to_ignore
 ):
     """Function that splits an audio file into segments based on its ELAN reference script"""
     eafob = pympi.Elan.Eaf(eaf_fname)
@@ -189,7 +232,7 @@ def split_eaf_audio_and_text(
         wav_object = audio.QueryWav(wav_path)
         for i, annotation in enumerate(entries):
             start, end, label = annotation
-            if silence_labels is not None and label in silence_labels:
+            if labels_to_ignore is not None and label in labels_to_ignore:
                 # ignore this segment
                 continue
 
@@ -216,24 +259,116 @@ def replace_spaces_with_underscore(input_str):
     return re.sub("\s", "_", f"_{input_str}")
 
 
+def check_and_rename_if_needed(annotation_filename, wav_fname):
+    """Check if .wav and .TextGrid (or .eaf) filenames match, with tolerance for minor differences."""
+    # Convert paths to strings before using re.sub
+    annotation_filename = str(annotation_filename)
+    wav_fname = str(wav_fname)
+
+    # Remove file extensions for comparison
+    base_annotation_filename = Path(annotation_filename).stem
+    base_wav_fname = Path(wav_fname).stem
+
+    # Check if filenames are identical (base names with extensions)
+    if base_annotation_filename == base_wav_fname:
+        return wav_fname  # Return wav filename, not annotation
+
+    # Normalize filenames by removing common delimiter variations (e.g., - vs _)
+    normalized_annotation_filename = re.sub(r"[-_]", "", base_annotation_filename)
+    normalized_wav_fname = re.sub(r"[-_]", "", base_wav_fname)
+
+    if normalized_annotation_filename == normalized_wav_fname:
+        # If the normalized filenames match, proceed with renaming
+        print(
+            f"Warning: File name mismatch detected (but normalized):\nAnnotated File: {annotation_filename}\nWav File: {wav_fname}"
+        )
+        new_annotation_filename = wav_fname.replace(".wav", ".TextGrid").replace(
+            ".WAV", ".TextGrid"
+        )
+        if not os.path.exists(new_annotation_filename):
+            print(f"Renaming {annotation_filename} to {new_annotation_filename}")
+            os.rename(annotation_filename, new_annotation_filename)
+            print(f"Renamed {annotation_filename} to {new_annotation_filename}")
+        else:
+            print(
+                f"Error: The file {new_annotation_filename} already exists. Skipping renaming."
+            )
+        return wav_fname  # Return wav filename
+    else:
+        # If neither identical nor normalized filenames match, ask for user input
+        print(
+            f"Warning: File name mismatch detected:\nAnnotated File: {annotation_filename}\nWav File: {wav_fname}"
+        )
+        user_input = (
+            input("Do these files refer to the same audio? (y/n): ").strip().lower()
+        )
+        if user_input == "y":
+            new_annotation_filename = wav_fname.replace(".wav", ".TextGrid").replace(
+                ".WAV", ".TextGrid"
+            )
+            if not os.path.exists(new_annotation_filename):
+                print(f"Renaming {annotation_filename} to {new_annotation_filename}")
+                os.rename(annotation_filename, new_annotation_filename)
+                print(f"Renamed {annotation_filename} to {new_annotation_filename}")
+            else:
+                print(
+                    f"Error: The file {new_annotation_filename} already exists. Skipping renaming."
+                )
+            return wav_fname  # Return wav filename
+        else:
+            print(f"Skipping file {annotation_filename}.")
+            return None
+
+
 def get_audio_filename(
     annotation_filename, annotation_file_suffix, annotation_file_ext
 ):
-    # the annotation file might contain an optional underscore
-    wav_fname = re.sub(rf"(_?).{annotation_file_ext}", ".wav", str(annotation_filename))
-    if not os.path.isfile(wav_fname) or ".wav" not in wav_fname:
-        # if not found, try removing the TextGrid suffix (i.e., the latest underscore)
-        wav_fname = re.sub(
-            rf"(_?){annotation_file_suffix}.{annotation_file_ext}",
-            ".wav",
-            str(annotation_filename),
-        )
-        if not os.path.isfile(wav_fname) or ".wav" not in wav_fname:
-            print(
-                f"Skipping {annotation_filename}: Corresponding audio file ({wav_fname}) not found."
-            )
-            return None
-    return wav_fname
+    annotation_filename = str(annotation_filename)
+
+    # First attempt: replace the file extension with .wav (case-insensitive)
+    wav_fname = re.sub(
+        rf"\.{annotation_file_ext}$", ".wav", annotation_filename, flags=re.IGNORECASE
+    )
+    wav_fname = check_and_rename_if_needed(annotation_filename, wav_fname)
+    # Check if lowercase .wav exists
+    if wav_fname and os.path.isfile(wav_fname):
+        print(f"Debug: Found corresponding audio file: {wav_fname}")
+        return wav_fname
+
+    # Try uppercase .WAV
+    wav_fname_upper = re.sub(
+        rf"\.{annotation_file_ext}$", ".WAV", annotation_filename, flags=re.IGNORECASE
+    )
+    if os.path.isfile(wav_fname_upper):
+        print(f"Debug: Found corresponding audio file: {wav_fname_upper}")
+        return wav_fname_upper
+
+    # Second attempt: remove annotation suffix and try again (case-insensitive)
+    wav_fname = re.sub(
+        rf"(_?){annotation_file_suffix}\.{annotation_file_ext}$",
+        ".wav",
+        annotation_filename,
+        flags=re.IGNORECASE,
+    )
+
+    if os.path.isfile(wav_fname):
+        print(f"Debug: Found corresponding audio file: {wav_fname}")
+        return wav_fname
+
+    # Try uppercase for second attempt
+    wav_fname_upper = re.sub(
+        rf"(_?){annotation_file_suffix}\.{annotation_file_ext}$",
+        ".WAV",
+        annotation_filename,
+        flags=re.IGNORECASE,
+    )
+
+    if os.path.isfile(wav_fname_upper):
+        print(f"Debug: Found corresponding audio file: {wav_fname_upper}")
+        return wav_fname_upper
+
+    print(f"Debug: Skipping {annotation_filename}: Corresponding audio file not found.")
+    return None
 
 
 if __name__ == "__main__":
@@ -243,18 +378,22 @@ if __name__ == "__main__":
     process_textgrids = not args.elan_files_only
     process_elan = not args.praat_files_only
     if process_textgrids:
-        print(f"*{args.file_suffix}.TextGrid")
-        text_grid_paths = list(Path(args.corpus_path).rglob(f"*{args.file_suffix}.TextGrid"))
-        print("TextGrids:", text_grid_paths)
+        text_grid_paths = list(
+            Path(args.corpus_path).rglob(f"*{args.file_suffix}.TextGrid")
+        )
         for tg_fname in text_grid_paths:
             wav_fname = get_audio_filename(
                 tg_fname, args.file_suffix, annotation_file_ext="TextGrid"
             )
+
             if not wav_fname:
                 continue
             print(f"Splitting {wav_fname} and {tg_fname}")
             tg = textgrid.openTextgrid(tg_fname, False, duplicateNamesMode="rename")
             if args.tier_name_starts_with:
+                print(
+                    f"Only search for tiers starting with: {args.tier_name_starts_with}"
+                )
                 tier_names = [
                     tn
                     for tn in tg.tierNames
@@ -262,10 +401,13 @@ if __name__ == "__main__":
                 ]
             else:
                 tier_names = tg.tierNames
+            print(f"Tier names: {tier_names}")
             add_suffix = True if len(tier_names) > 1 else False
             base_fname = Path(wav_fname).stem
             for tier in tier_names:
+                print(f"Tier: {tier}")
                 file_suffix = replace_spaces_with_underscore(tier) if add_suffix else ""
+                print(f"File suffix: {file_suffix}")
                 split_praat_audio_and_text(
                     wav_path=wav_fname,
                     textgrid_path=tg_fname,
@@ -273,6 +415,7 @@ if __name__ == "__main__":
                     output_path=os.path.join(
                         args.output_path, f"{base_fname}{file_suffix}"
                     ),
+                    labels_to_ignore=args.labels_to_ignore,
                 )
 
     if process_elan:
@@ -291,5 +434,5 @@ if __name__ == "__main__":
                 eaf_fname=eaf_fname,
                 output_path=os.path.join(args.output_path, Path(eaf_fname).stem),
                 tier_name_starts_with=args.tier_name_starts_with,
-                silence_labels=args.silence_labels,
+                labels_to_ignore=args.labels_to_ignore,
             )

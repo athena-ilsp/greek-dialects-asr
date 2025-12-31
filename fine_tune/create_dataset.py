@@ -24,7 +24,7 @@ def create_dataset_csv(
     encoding,
     lang_code,
     excluded_strings,
-    text_suffix
+    text_suffix,
 ):
     """Create a csv containing the normalized reference and the speech arrays.
     @corpus_path: the path containing wav/mp3 files and their reference txt files
@@ -65,7 +65,7 @@ def create_dataset_csv(
                 print("Skipping:", audio_fname)
                 continue
         if duration_threshold:
-            duration = librosa.get_duration(filename=audio_fname)
+            duration = librosa.get_duration(path=audio_fname)
             if duration > duration_threshold:
                 # skipping audio file because it's too long
                 print("Skipping:", audio_fname, f"({duration}s)")
@@ -287,5 +287,5 @@ if __name__ == "__main__":
         encoding=args.encoding,
         lang_code=args.lang_code,
         excluded_strings=args.exclude_files,
-        text_suffix=args.text_suffix
+        text_suffix=args.text_suffix,
     )
