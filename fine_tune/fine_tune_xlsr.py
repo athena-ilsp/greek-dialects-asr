@@ -40,7 +40,7 @@ DEFAULT_MODEL_PER_LANG_FAMILY = {
     "baltic": "facebook/wav2vec2-large-baltic-voxpopuli-v2",
     "arabic": "jonatasgrosman/wav2vec2-large-xlsr-53-arabic",
     "cyrillic": "jonatasgrosman/wav2vec2-large-xlsr-53-russian",
-    "greek": "jonatasgrosman/wav2vec2-large-xlsr-53-greek"
+    "greek": "jonatasgrosman/wav2vec2-large-xlsr-53-greek",
 }
 
 
@@ -108,15 +108,13 @@ class Wav2VecFineTuner:
                 local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
             else:
                 local_pretrained = pretrained_model
-            
+
             # Check if model exists locally; download if not
             check_model_exists_locally(pretrained_model, local_pretrained)
 
             if os.path.exists(f"{local_pretrained}/pytorch_model.bin"):
                 state_dict = torch.load(
-                    f"{local_pretrained}/pytorch_model.bin", 
-                    map_location="cpu",
-                    weights_only=False  # Explicitly set to silence warning
+                    f"{local_pretrained}/pytorch_model.bin", map_location="cpu"
                 )
                 # Remove old LM head to initialize a new one for new vocabulary
                 if "lm_head.weight" in state_dict:
@@ -164,7 +162,7 @@ class Wav2VecFineTuner:
             save_total_limit=2,
             no_cuda=no_cuda,
             fp16=False,
-            eval_strategy="epoch",
+            evaluation_strategy="epoch",
             load_best_model_at_end=True,
             save_strategy="epoch",
             num_train_epochs=epochs,
@@ -213,8 +211,9 @@ class Wav2VecFineTuner:
         else:
             raise ValueError("Batch must contain text field")
 
-        batch["labels"] = self.processor(text=text).input_ids
-        
+        with self.processor.as_target_processor():
+            batch["labels"] = self.processor(text).input_ids
+
         return batch
 
     def compute_metrics(self, pred):
@@ -242,11 +241,11 @@ class Wav2VecFineTuner:
             compute_metrics=self.compute_metrics,
             train_dataset=training_set,
             eval_dataset=eval_set,
-            processing_class=self.processor.feature_extractor,
-            callbacks=[EarlyStoppingCallback(early_stopping_patience=30)],
+            tokenizer=self.processor.feature_extractor,
+            callbacks=[EarlyStoppingCallback(early_stopping_patience=10)],
         )
         trainer.train()
-        
+
         # Save final model
         print(f"Saving final model to {self.training_args.output_dir}")
         trainer.save_model(self.training_args.output_dir)
@@ -257,7 +256,7 @@ class Wav2VecFineTuner:
 @dataclass
 class DataCollatorCTCWithPadding:
     """Data collator that will dynamically pad the inputs received"""
-    
+
     processor: Wav2Vec2Processor
     padding: Union[bool, str] = True
     max_length: Optional[int] = None
@@ -280,15 +279,15 @@ class DataCollatorCTCWithPadding:
             pad_to_multiple_of=self.pad_to_multiple_of,
             return_tensors="pt",
         )
-        
-        with self.processor.as_target_processor():
-            labels_batch = self.processor.pad(
-                label_features,
-                padding=self.padding,
-                max_length=self.max_length_labels,
-                pad_to_multiple_of=self.pad_to_multiple_of_labels,
-                return_tensors="pt",
-            )
+
+        # Use text parameter instead of as_target_processor
+        labels_batch = self.processor.tokenizer.pad(
+            label_features,
+            padding=self.padding,
+            max_length=self.max_length_labels,
+            pad_to_multiple_of=self.pad_to_multiple_of_labels,
+            return_tensors="pt",
+        )
 
         labels = labels_batch["input_ids"].masked_fill(
             labels_batch.attention_mask.ne(1), -100
@@ -418,9 +417,7 @@ def create_vocab_dict(references, word_delimiter, vocab_fname):
 def get_model_name(model_name, language_family):
     """Get model name from either direct specification or language family"""
     if not (model_name or language_family):
-        sys.exit(
-            "Please provide --pretrained-model or --lang-family"
-        )
+        sys.exit("Please provide --pretrained-model or --lang-family")
 
     if language_family and not model_name:
         model_name = DEFAULT_MODEL_PER_LANG_FAMILY.get(
@@ -434,7 +431,7 @@ def check_model_exists_locally(pretrained_model, local_pretrained=None):
     """Ensure pre-trained model exists locally; download if not"""
     if not local_pretrained:
         local_pretrained = os.path.basename(os.path.normpath(pretrained_model))
-    
+
     if not os.path.isfile(f"{local_pretrained}/config.json"):
         print(
             f"Pre-trained model not found locally. Downloading from: "
@@ -449,7 +446,7 @@ def load_huggingface_dataset(dataset_name, dataset_config=None):
     if os.path.isdir(dataset_name):
         print(f"Loading dataset from local path: {dataset_name}")
         return load_dataset(dataset_name)
-    
+
     try:
         print(f"Loading dataset from Hugging Face Hub: {dataset_name}")
         if dataset_config:
@@ -476,12 +473,10 @@ if __name__ == "__main__":
         dataset = load_huggingface_dataset(args.dataset_name)
         if dataset is None:
             sys.exit("Failed to load dataset")
-        
+
         training_dataset = dataset[args.dataset_split_train]
         eval_dataset = dataset[args.dataset_split_eval]
-        
-        print(training_dataset)
-        print(eval_dataset)
+
         # Determine text column name
         if "normalized_text" in training_dataset.column_names:
             text_column = "normalized_text"
@@ -490,13 +485,69 @@ if __name__ == "__main__":
         elif "text" in training_dataset.column_names:
             text_column = "text"
         else:
-            sys.exit("Dataset must contain 'normalized_text', 'sentence', or 'text' column")
+            sys.exit(
+                "Dataset must contain 'normalized_text', 'sentence', or 'text' column"
+            )
 
     print(f"Training examples: {len(training_dataset)}")
     print(f"Evaluation examples: {len(eval_dataset)}")
 
-    # Create vocab.json file
-    print("Creating vocabulary...")
+    # Filter out problematic examples (too short audio or too long text)
+    print("Filtering problematic audio/text pairs...")
+
+    def is_valid_example(example):
+        """Check if audio is long enough and text is not too long"""
+        # Get audio array
+        if "audio" in example:
+            audio_data = example["audio"]
+            if isinstance(audio_data, dict) and "array" in audio_data:
+                audio_array = audio_data["array"]
+            else:
+                return True  # Can't check, assume valid
+        else:
+            return True
+
+        text = example.get(text_column, "")
+
+        # Audio must be at least 0.5 seconds (8000 samples at 16kHz)
+        # and text must not be too long relative to audio
+        audio_length = len(audio_array)
+        text_length = len(text)
+
+        # Minimum audio length: 0.5 seconds
+        if audio_length < 8000:
+            return False
+
+        # Max text length: roughly 1 char per 500 samples (very conservative)
+        # For 1 second audio (16000 samples), allow ~32 chars
+        max_text_length = audio_length // 500
+        if text_length > max_text_length:
+            return False
+
+        return True
+
+    original_train_size = len(training_dataset)
+    original_eval_size = len(eval_dataset)
+
+    training_dataset = training_dataset.filter(is_valid_example)
+    eval_dataset = eval_dataset.filter(is_valid_example)
+
+    filtered_train = original_train_size - len(training_dataset)
+    filtered_eval = original_eval_size - len(eval_dataset)
+
+    if filtered_train > 0:
+        print(
+            f"Filtered {filtered_train} training examples ({filtered_train/original_train_size*100:.1f}%)"
+        )
+    if filtered_eval > 0:
+        print(
+            f"Filtered {filtered_eval} evaluation examples ({filtered_eval/original_eval_size*100:.1f}%)"
+        )
+
+    print(f"Final - Training examples: {len(training_dataset)}")
+    print(f"Final - Evaluation examples: {len(eval_dataset)}")
+
+    print("Creating vocabulary (vocab.json)")
     create_vocab_dict(
         references=training_dataset[text_column],
         word_delimiter=args.word_delimiter_token,
@@ -530,7 +581,7 @@ if __name__ == "__main__":
         ft_trainer.prepare_dataset,
         remove_columns=training_dataset.column_names,
     )
-    
+
     print("Preprocessing evaluation dataset...")
     eval_dataset = eval_dataset.map(
         ft_trainer.prepare_dataset,
