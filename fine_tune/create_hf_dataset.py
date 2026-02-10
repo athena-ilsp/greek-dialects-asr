@@ -132,27 +132,67 @@ def create_hf_dataset(
 
 
 def split_dataset(dataset, train_frac=0.8, eval_frac=0.1, test_frac=0.1, seed=42):
-    """Split dataset into train, eval, and test sets using Hugging Face's `train_test_split`."""
-    # First split into train + temp (eval + test)
-    train_test_split = dataset.train_test_split(test_size=1 - train_frac, seed=seed)
+    """
+    Split dataset into train, validation, and test sets.
 
-    # Then split the temp set into eval and test
-    eval_test_split = train_test_split["test"].train_test_split(
+    Supports:
+      - explicit no-split: train=1.0 and eval/test=0.0  -> everything goes to "train"
+      - near-equality/float noise with a small tolerance
+      - validation-only or test-only when one of the fracs is 0
+    """
+    tol = 1e-9
+    total = train_frac + eval_frac + test_frac
+    if abs(total - 1.0) > 1e-6:
+        raise ValueError(
+            f"Fractions must sum to 1.0 (got {total:.6f}). "
+            f"train={train_frac}, eval={eval_frac}, test={test_frac}"
+        )
+
+    # No-split option: all data in train
+    if abs(train_frac - 1.0) <= tol and abs(eval_frac) <= tol and abs(test_frac) <= tol:
+        return DatasetDict({"train": dataset})
+
+    # If train is 0, we can't use train_test_split the usual way
+    if train_frac <= tol:
+        # Everything goes into temp, then split between validation/test
+        if eval_frac > tol and test_frac > tol:
+            tmp = dataset.train_test_split(
+                test_size=test_frac / (eval_frac + test_frac), seed=seed
+            )
+            return DatasetDict({"validation": tmp["train"], "test": tmp["test"]})
+        elif eval_frac > tol:
+            return DatasetDict({"validation": dataset})
+        elif test_frac > tol:
+            return DatasetDict({"test": dataset})
+        else:
+            raise ValueError("All fractions are 0. Nothing to split.")
+
+    # Normal path: split train vs temp
+    tmp = dataset.train_test_split(test_size=1 - train_frac, seed=seed)
+    train_set = tmp["train"]
+    rest = tmp["test"]
+
+    # If no eval and no test, rest should be empty (but handle anyway)
+    if eval_frac <= tol and test_frac <= tol:
+        return DatasetDict({"train": train_set})
+
+    # Only one of eval/test requested
+    if eval_frac <= tol and test_frac > tol:
+        return DatasetDict({"train": train_set, "test": rest})
+    if test_frac <= tol and eval_frac > tol:
+        return DatasetDict({"train": train_set, "validation": rest})
+
+    # Both eval and test requested
+    eval_test = rest.train_test_split(
         test_size=test_frac / (eval_frac + test_frac), seed=seed
     )
-
-    # Combine the splits
-    dataset_dict = DatasetDict(
+    return DatasetDict(
         {
-            "train": train_test_split["train"],
-            "validation": eval_test_split[
-                "train"
-            ],  # FIXED: Changed from "eval" to "validation"
-            "test": eval_test_split["test"],
+            "train": train_set,
+            "validation": eval_test["train"],
+            "test": eval_test["test"],
         }
     )
-
-    return dataset_dict
 
 
 def save_to_parquet(dataset_dict, output_dir):
@@ -162,12 +202,15 @@ def save_to_parquet(dataset_dict, output_dir):
 
     # Save each split
     dataset_dict["train"].to_parquet(output_dir / "train.parquet")
-    dataset_dict["validation"].to_parquet(
-        output_dir / "validation.parquet"
-    )  # FIXED: Changed from "eval"
-    dataset_dict["test"].to_parquet(output_dir / "test.parquet")
+    if "validation" in dataset_dict:
+        dataset_dict["validation"].to_parquet(output_dir / "validation.parquet")
+    if "test" in dataset_dict:
+        dataset_dict["test"].to_parquet(output_dir / "test.parquet")
 
-    logger.info("Dataset splits saved to Parquet format successfully.")
+    logger.info(
+        "Dataset splits saved to Parquet format successfully: "
+        f"{', '.join(sorted(dataset_dict.keys()))}"
+    )
 
 
 def push_to_hf(dataset_dict, repo_name, output_dir):
